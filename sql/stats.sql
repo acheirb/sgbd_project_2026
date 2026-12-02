@@ -1,25 +1,30 @@
 -- Statistiques : chaque requête est une fonction SQL, enregistrée dans la base.
 -- Utilisation (psql ou PHP) :  SELECT * FROM nom_de_la_fonction(...);
 
--- Nombre d'emprunts et d'adhérents différents par vélo sur les 30 derniers jours
--- (le filtre est dans le ON du LEFT JOIN pour garder les vélos à 0)
+-- Par vélo : nombre total d'emprunts (depuis toujours) et, sur les 30 derniers jours,
+-- nombre d'emprunts et d'adhérents distincts. Les vélos jamais empruntés restent listés (à 0).
 CREATE OR REPLACE FUNCTION nb_total_emprunts()
-RETURNS TABLE (reference VARCHAR, emprunts BIGINT, adherents BIGINT) AS $$
-    SELECT v.reference, COUNT(emp.id_emprunt), COUNT(DISTINCT emp.id_adherent)
+RETURNS TABLE (reference VARCHAR, emprunts_total BIGINT, emprunts_30j BIGINT, adherents_30j BIGINT) AS $$
+    SELECT v.reference,
+           COUNT(emp.id_emprunt),
+           COUNT(emp.id_emprunt) FILTER (WHERE emp.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'),
+           COUNT(DISTINCT emp.id_adherent) FILTER (WHERE emp.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days')
     FROM velo v
     LEFT JOIN emprunt emp ON emp.reference = v.reference
-                         AND emp.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
-    GROUP BY v.reference;
+    GROUP BY v.reference
+    ORDER BY v.reference;
 $$ LANGUAGE SQL;
 
--- Distance totale et moyenne par vélo sur les 7 jours précédant une date
+-- Distance totale et moyenne par vélo sur la semaine (ISO, du lundi au dimanche) contenant p_date
 CREATE OR REPLACE FUNCTION velo_2(p_date DATE)
 RETURNS TABLE (reference VARCHAR, distance_totale NUMERIC, distance_moyenne NUMERIC) AS $$
     SELECT v.reference, ROUND(SUM(emp.distance_parcourue), 2), ROUND(AVG(emp.distance_parcourue), 2)
     FROM velo v
     JOIN emprunt emp ON emp.reference = v.reference
-                    AND emp.date_heure_depart BETWEEN p_date - INTERVAL '7 days' AND p_date
-    GROUP BY v.reference;
+                    AND emp.date_heure_depart >= date_trunc('week', p_date)
+                    AND emp.date_heure_depart <  date_trunc('week', p_date) + INTERVAL '7 days'
+    GROUP BY v.reference
+    ORDER BY v.reference;
 $$ LANGUAGE SQL;
 
 -- Vélos ayant fait au moins 10 trajets terminés sur les 30 derniers jours
@@ -38,18 +43,21 @@ RETURNS TABLE (reference VARCHAR, date_mise_service DATE, kilometrage NUMERIC, e
     ORDER BY COUNT(e.id_station_arrivee) DESC;
 $$ LANGUAGE SQL;
 
--- Nombre de départs et d'arrivées par station pour un mois (1 à 12) de l'année en cours
-CREATE OR REPLACE FUNCTION frequentation_stations(p_mois INTEGER)
+-- Nombre de départs et d'arrivées par station pour un mois (1 à 12) d'une année donnée
+-- (année en cours par défaut)
+CREATE OR REPLACE FUNCTION frequentation_stations(
+    p_mois  INTEGER,
+    p_annee INTEGER DEFAULT CAST(EXTRACT(YEAR FROM CURRENT_DATE) AS INTEGER))
 RETURNS TABLE (id_station INTEGER, nom_station VARCHAR, nb_departs BIGINT, nb_arrivees BIGINT) AS $$
     SELECT s.id_station, s.nom_station,
         (SELECT COUNT(*) FROM emprunt e
          WHERE e.id_station_depart = s.id_station
-           AND EXTRACT(MONTH FROM e.date_heure_depart) = p_mois
-           AND EXTRACT(YEAR  FROM e.date_heure_depart) = EXTRACT(YEAR FROM CURRENT_DATE)),
+           AND e.date_heure_depart >= make_date(p_annee, p_mois, 1)
+           AND e.date_heure_depart <  make_date(p_annee, p_mois, 1) + INTERVAL '1 month'),
         (SELECT COUNT(*) FROM emprunt e
          WHERE e.id_station_arrivee = s.id_station
-           AND EXTRACT(MONTH FROM e.date_heure_arrivee) = p_mois
-           AND EXTRACT(YEAR  FROM e.date_heure_arrivee) = EXTRACT(YEAR FROM CURRENT_DATE))
+           AND e.date_heure_arrivee >= make_date(p_annee, p_mois, 1)
+           AND e.date_heure_arrivee <  make_date(p_annee, p_mois, 1) + INTERVAL '1 month')
     FROM station s
     ORDER BY s.id_station;
 $$ LANGUAGE SQL;
