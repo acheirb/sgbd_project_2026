@@ -1,60 +1,81 @@
--- Permet de relancer ce fichier dans la même session (un PREPARE existant provoquerait une erreur)
-DEALLOCATE ALL;
+-- Statistiques : chaque requête est une fonction SQL, enregistrée dans la base.
+-- Utilisation (psql ou PHP) :  SELECT * FROM nom_de_la_fonction(...);
 
-PREPARE nb_total_emprunts AS (
-    SELECT v.reference, COUNT(emp) as emprunts, COUNT(DISTINCT emp.id_adherent) as adherents FROM velo v
-    LEFT JOIN emprunt emp on emp.reference = v.reference AND emp.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
-    GROUP BY v.reference
-);
+-- Nombre d'emprunts et d'adhérents différents par vélo sur les 30 derniers jours
+-- (le filtre est dans le ON du LEFT JOIN pour garder les vélos à 0)
+CREATE OR REPLACE FUNCTION nb_total_emprunts()
+RETURNS TABLE (reference VARCHAR, emprunts BIGINT, adherents BIGINT) AS $$
+    SELECT v.reference, COUNT(emp.id_emprunt), COUNT(DISTINCT emp.id_adherent)
+    FROM velo v
+    LEFT JOIN emprunt emp ON emp.reference = v.reference
+                         AND emp.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
+    GROUP BY v.reference;
+$$ LANGUAGE SQL;
 
-PREPARE velo_2 (DATE) AS (
-    SELECT v.reference, ROUND(SUM(emp.distance_parcourue),2) as distance_totale, ROUND(AVG(emp.distance_parcourue),2) as distance_moyenne FROM velo v
-    JOIN emprunt emp on emp.reference = v.reference
-    AND (emp.date_heure_depart BETWEEN $1 - INTERVAL '7 days' AND $1) 
-    GROUP BY v.reference
-);
+-- Distance totale et moyenne par vélo sur les 7 jours précédant une date
+CREATE OR REPLACE FUNCTION velo_2(p_date DATE)
+RETURNS TABLE (reference VARCHAR, distance_totale NUMERIC, distance_moyenne NUMERIC) AS $$
+    SELECT v.reference, ROUND(SUM(emp.distance_parcourue), 2), ROUND(AVG(emp.distance_parcourue), 2)
+    FROM velo v
+    JOIN emprunt emp ON emp.reference = v.reference
+                    AND emp.date_heure_depart BETWEEN p_date - INTERVAL '7 days' AND p_date
+    GROUP BY v.reference;
+$$ LANGUAGE SQL;
 
-PREPARE utilisation_velos AS (
-    SELECT v.*, COUNT(e.id_station_arrivee) AS nb_trajets FROM velo v
-    JOIN emprunt e USING (reference)
-    WHERE (e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days')
+-- Vélos ayant fait au moins 10 trajets terminés sur les 30 derniers jours
+CREATE OR REPLACE FUNCTION utilisation_velos()
+RETURNS TABLE (reference VARCHAR, date_mise_service DATE, kilometrage NUMERIC, etat VARCHAR,
+               niveau_batterie INTEGER, id_modele INTEGER, id_station INTEGER,
+               nb_trajets BIGINT) AS $$
+    SELECT v.reference, v.date_mise_service, v.kilometrage, v.etat,
+           v.niveau_batterie, v.id_modele, v.id_station,
+           COUNT(e.id_station_arrivee)
+    FROM velo v
+    JOIN emprunt e ON e.reference = v.reference
+    WHERE e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
     GROUP BY v.reference
     HAVING COUNT(e.id_station_arrivee) >= 10
-    ORDER BY nb_trajets DESC
-);
+    ORDER BY COUNT(e.id_station_arrivee) DESC;
+$$ LANGUAGE SQL;
 
-PREPARE frequentation_stations(INTEGER) AS (
+-- Nombre de départs et d'arrivées par station pour un mois (1 à 12) de l'année en cours
+CREATE OR REPLACE FUNCTION frequentation_stations(p_mois INTEGER)
+RETURNS TABLE (id_station INTEGER, nom_station VARCHAR, nb_departs BIGINT, nb_arrivees BIGINT) AS $$
     SELECT s.id_station, s.nom_station,
         (SELECT COUNT(*) FROM emprunt e
          WHERE e.id_station_depart = s.id_station
-           AND EXTRACT(MONTH FROM e.date_heure_depart) = $1
-           AND EXTRACT(YEAR  FROM e.date_heure_depart) = EXTRACT(YEAR FROM CURRENT_DATE)
-        ) AS nb_departs,
+           AND EXTRACT(MONTH FROM e.date_heure_depart) = p_mois
+           AND EXTRACT(YEAR  FROM e.date_heure_depart) = EXTRACT(YEAR FROM CURRENT_DATE)),
         (SELECT COUNT(*) FROM emprunt e
          WHERE e.id_station_arrivee = s.id_station
-           AND EXTRACT(MONTH FROM e.date_heure_arrivee) = $1
-           AND EXTRACT(YEAR  FROM e.date_heure_arrivee) = EXTRACT(YEAR FROM CURRENT_DATE)
-        ) AS nb_arrivees
+           AND EXTRACT(MONTH FROM e.date_heure_arrivee) = p_mois
+           AND EXTRACT(YEAR  FROM e.date_heure_arrivee) = EXTRACT(YEAR FROM CURRENT_DATE))
     FROM station s
-    ORDER BY s.id_station
-);
+    ORDER BY s.id_station;
+$$ LANGUAGE SQL;
 
-PREPARE stats_maintenance AS (
-    SELECT i.reference, COUNT(*) AS nb_interventions, SUM(i.duree_heures) AS duree_indisponibilite FROM intervention i
+-- Nombre d'interventions et durée d'indisponibilité par vélo sur la dernière année
+CREATE OR REPLACE FUNCTION stats_maintenance()
+RETURNS TABLE (reference VARCHAR, nb_interventions BIGINT, duree_indisponibilite NUMERIC) AS $$
+    SELECT i.reference, COUNT(*), SUM(i.duree_heures)
+    FROM intervention i
     WHERE i.date_intervention >= CURRENT_DATE - INTERVAL '1 year'
     GROUP BY i.reference
-    ORDER BY nb_interventions DESC
-);
+    ORDER BY COUNT(*) DESC;
+$$ LANGUAGE SQL;
 
-PREPARE classement_stations AS (
-    SELECT nom_commune, nom_station, nb_departs FROM (
+-- Top 3 des stations par commune (nombre de départs sur 30 jours)
+CREATE OR REPLACE FUNCTION classement_stations()
+RETURNS TABLE (nom_commune VARCHAR, nom_station VARCHAR, nb_departs BIGINT) AS $$
+    SELECT t.nom_commune, t.nom_station, t.nb_departs FROM (
         SELECT c.nom_commune, s.nom_station, COUNT(e.id_emprunt) AS nb_departs,
-            RANK() OVER (PARTITION BY c.id_commune ORDER BY COUNT(e.id_emprunt) DESC) AS rang
+               RANK() OVER (PARTITION BY c.id_commune ORDER BY COUNT(e.id_emprunt) DESC) AS rang
         FROM station s
         JOIN commune c ON c.id_commune = s.id_commune
-        LEFT JOIN emprunt e ON e.id_station_depart = s.id_station AND e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
+        LEFT JOIN emprunt e ON e.id_station_depart = s.id_station
+                           AND e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
         GROUP BY c.id_commune, c.nom_commune, s.id_station, s.nom_station
     ) AS t
-    WHERE rang <= 3
-    ORDER BY nom_commune, nb_departs DESC
-);
+    WHERE t.rang <= 3
+    ORDER BY t.nom_commune, t.nb_departs DESC;
+$$ LANGUAGE SQL;
