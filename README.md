@@ -9,7 +9,7 @@ Projet du module SGBD, 2e année informatique. L'énoncé complet se trouve dans
 ```text
 .
 ├── docs/
-│   ├── modelisation/               # Modèles et schémas de la base
+│   ├── modelisation/               # MCD (drawio.pdf)
 │   └── projet_SGBD_FlotteVelo.pdf  # Énoncé
 ├── rapport/                        # Rapport et hypothèses retenues
 └── sql/
@@ -22,6 +22,30 @@ Projet du module SGBD, 2e année informatique. L'énoncé complet se trouve dans
     └── demo.sql                    # Démonstration des règles de gestion et des triggers
 ```
 
-## État du projet
+## Prérequis
 
-L'architecture est en place. Les scripts SQL sont encore vides.
+- PostgreSQL ≥ 14 (`psql` et `createdb` dans le PATH) et un rôle pouvant créer une base
+- `make` et PHP ≥ 8 (pour le site web)
+
+## Lancer le projet
+
+```bash
+make run DB_USER=postgres DB_PASS=mon_mot_de_passe
+```
+
+Cela crée la base `flotte_velos` (drop, create, insert, fonctions de consultation,
+statistiques et mises à jour), génère `web/config.php` puis lance le site sur
+<http://localhost:8000>.
+
+Pour ne pas retaper les identifiants, créer un fichier `Makefile.local` (ignoré par git) :
+
+```make
+DB_USER = postgres
+DB_PASS = mon_mot_de_passe
+```
+
+Autres variables : `DB_HOST`, `DB_PORT`, `DB_NAME`, `PORT`. Si `DB_PASS` est vide,
+`psql` utilise `PGPASSWORD`, `~/.pgpass` ou demande le mot de passe.
+Si `web/config.php` existe déjà avec d'anciens identifiants : `make clean`.
+
+Rejouer les tests des règles de gestion : `psql -d flotte_velos -f sql/demo.sql`.
