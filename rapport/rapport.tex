@@ -163,7 +163,7 @@
 % =================== PAGE DE GARDE ===================
 \begin{titlepage}
     \centering
-    \includegraphics[width=0.66\linewidth]{logo_enseirb.jpg}
+    \includegraphics[width=0.66\linewidth]{em.png}
 
     \vspace*{2.5cm}
 
@@ -253,8 +253,10 @@ Entité & Rôle & Associations (cardinalités) \\
 \label{tab:entites}
 \end{table}
 
+
 Pour lever les ambiguïtés du cahier des charges, nous avons fixé les règles de
-gestion suivantes :
+gestion suivantes (dont les transitions d'état sont résumées sur la
+figure~\ref{fig:cycle_velo}) :
 
 \begin{hypotheses}
 \small
@@ -286,6 +288,53 @@ gestion suivantes :
 \end{enumerate}
 \end{hypotheses}
 
+\begin{figure}[H]
+\centering
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+    etat/.style={draw=#1!55!black, fill=#1, rounded corners=6pt, thick,
+                 minimum width=3.5cm, minimum height=1.15cm, align=center, font=\small},
+    tr/.style={-{Stealth[length=2.4mm]}, thick, draw=enseirbblue!85},
+    trd/.style={tr, dashed, draw=black!55},
+    lbl/.style={font=\scriptsize, align=center, fill=white, inner sep=2pt}
+]
+    \node[etat=softgreen]  (disp) at (0,0)      {\textbf{\texttt{disponible}}\\\scriptsize\texttt{id\_station NOT NULL}};
+    \node[etat=softblue]   (util) at (9.0,0)    {\textbf{\texttt{en\_utilisation}}\\\scriptsize\texttt{id\_station IS NULL}};
+    \node[etat=softorange] (main) at (0,-4.1)   {\textbf{\texttt{maintenance}}\\\scriptsize\texttt{id\_station IS NULL}};
+    \node[etat=softred]    (hs)   at (9.0,-4.1) {\textbf{\texttt{hors\_service}}\\\scriptsize\texttt{id\_station IS NULL}};
+
+    % disponible <-> en_utilisation
+    \draw[tr] ([yshift=2.2mm]disp.east) to[bend left=10]
+        node[lbl, above=2pt] {\textbf{\texttt{emprunter()}}\\batterie $\ge 20\,\%$, adhésion $< 1$ an, 1 actif max}
+        ([yshift=2.2mm]util.west);
+    \draw[tr] ([yshift=-2.2mm]util.west) to[bend left=8]
+        node[lbl, below=1pt] {\textbf{\texttt{restituer()}} (station libre, $+\,$km)}
+        ([yshift=-2.2mm]disp.east);
+
+    % disponible <-> maintenance
+    \draw[tr] ([xshift=-6mm]disp.south) --
+        node[lbl, pos=0.58, left=3pt] {\textbf{\texttt{mettre\_en\_}}\\\textbf{\texttt{maintenance()}}\\+ \rel{Intervention}}
+        ([xshift=-6mm]main.north);
+    \draw[tr] ([xshift=6mm]main.north) --
+        node[lbl, pos=0.35, right=3pt] {\textbf{\texttt{terminer\_}}\\\textbf{\texttt{maintenance()}}\\station non pleine}
+        ([xshift=6mm]disp.south);
+
+    % rééquilibrage sur disponible
+    \draw[tr] ([xshift=-10mm]disp.north) .. controls (-2.4,1.65) and (0.4,1.65) ..
+        node[lbl, above=1pt] {\textbf{\texttt{deplacer\_velos()}} (rééquilibrage, station cible non pleine)}
+        ([xshift=10mm]disp.north);
+
+    % mise hors service
+    \draw[trd] (main.east) -- node[lbl, below=2pt] {retrait définitif (cadre fissuré, etc.)} (hs.west);
+    \draw[trd] (disp.south east) --
+        node[lbl, pos=0.55, sloped, above=1pt] {retrait direct}
+        (hs.north west);
+\end{tikzpicture}%
+}
+\caption{Cycle de vie d'un vélo : états, contrainte de stationnement et transitions métier (RG1--RG8)}
+\label{fig:cycle_velo}
+\end{figure}
+
 % -------------------------------------------------------------------
 \section{Modèle entité-association et évolution vers le schéma final}
 
@@ -299,7 +348,7 @@ des dates distinctes et chaque trajet implique deux stations.
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.96\linewidth, trim=51bp 21bp 67bp 60bp, clip]{MCD_flotte_velos.drawio.pdf}
-    \caption{Premier modèle conceptuel des données (MCD) soumis au chargé de TD}
+    \caption{Premier modèle conceptuel des données (MCD) soumis}
     \label{fig:mcd}
 \end{figure}
 
@@ -502,7 +551,6 @@ duree\_heures, \etr{reference})
 
 % -------------------------------------------------------------------
 \section{Contraintes d'intégrité}
-
 L'intégrité est assurée en base à cinq niveaux complémentaires :
 
 \begin{table}[H]
@@ -539,19 +587,9 @@ PL/pgSQL & \rel{Emprunt} $\leftrightarrow$ \rel{Velo} & \attr{trg\_emprunt\_depa
 \chapter{Implantation sous PostgreSQL}
 \label{chap:implantation}
 
-\section{Choix du SGBD et organisation des scripts}
+\section{Organisation des scripts}
 
-Nous avons retenu \textbf{PostgreSQL} (testé en version~18.6, compatible
-$\ge 14$) pour sa conformité SQL et ses mécanismes avancés : index uniques
-partiels, triggers PL/pgSQL avec verrous \texttt{FOR UPDATE}, fonctions SQL
-paramétrées, \texttt{PREPARE} et fonctions de fenêtrage (\texttt{RANK() OVER}).
-Les scripts sont regroupés dans \texttt{sql/} :
-\texttt{create.sql} (tables, contraintes, index, triggers),
-\texttt{drop.sql} (suppression dans l'ordre inverse avec \texttt{CASCADE} et
-\texttt{DROP FUNCTION}), \texttt{insert.sql} (jeu de données),
-\texttt{consult.sql} (consultations), \texttt{stats.sql} (statistiques),
-\texttt{update.sql} (fonctions de mise à jour) et \texttt{demo.sql}
-(tests automatisés).
+Les scripts sont centralisés dans le répertoire \texttt{sql/}. Le cycle de vie de la base s'articule autour de \texttt{create.sql} (tables, contraintes, index, triggers), \texttt{drop.sql} (suppression dans l'ordre inverse via \texttt{CASCADE} et \texttt{DROP FUNCTION}) et \texttt{insert.sql} (peuplement initial). L'exploitation est répartie entre \texttt{consult.sql} (consultations), \texttt{stats.sql} (statistiques) et \texttt{update.sql} (fonctions de mise à jour), l'ensemble étant validé par les tests automatisés de \texttt{demo.sql}.
 
 % -------------------------------------------------------------------
 \section{Création, triggers et des données (\texorpdfstring{\texttt{create.sql}, \texttt{drop.sql}, \texttt{insert.sql}}{create.sql, drop.sql, insert.sql})}
@@ -559,61 +597,16 @@ Les scripts sont regroupés dans \texttt{sql/} :
 Dans \texttt{create.sql}, les tables sont créées dans l'ordre des dépendances
 référentielles (\rel{Commune}, \rel{Modele} en tête ; \rel{Emprunt},
 \rel{Intervention} en fin) et supprimées dans l'ordre inverse dans
-\texttt{drop.sql}. Le listing~\ref{lst:triggers} illustre les index uniques
-partiels et les contrôles critiques de capacité et de départ :
-
-\begin{lstlisting}[label=lst:triggers, caption={Extrait de \texttt{sql/create.sql} : index uniques partiels et triggers de contrôle}]
--- Au plus un emprunt en cours par vélo et par adhérent
-CREATE UNIQUE INDEX uq_emprunt_velo_en_cours
-    ON emprunt (reference)   WHERE date_heure_arrivee IS NULL;
-CREATE UNIQUE INDEX uq_emprunt_adherent_en_cours
-    ON emprunt (id_adherent) WHERE date_heure_arrivee IS NULL;
-
--- Capacité maximale d'une station (verrou FOR UPDATE contre la concurrence)
-CREATE FUNCTION trg_velo_capacite() RETURNS TRIGGER AS $$
-DECLARE v_bornes INTEGER; v_nb INTEGER;
-BEGIN
-    IF NEW.id_station IS NULL THEN RETURN NEW; END IF;
-    SELECT nb_bornes INTO v_bornes FROM station
-    WHERE id_station = NEW.id_station FOR UPDATE;
-    SELECT COUNT(*) INTO v_nb FROM velo
-    WHERE id_station = NEW.id_station AND reference <> NEW.reference;
-    IF v_nb >= v_bornes THEN
-        RAISE EXCEPTION 'Station % pleine (% bornes)', NEW.id_station, v_bornes;
-    END IF;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
--- Contrôle au départ d'un emprunt en cours (les historiques déjà clos passent)
-CREATE FUNCTION trg_emprunt_depart() RETURNS TRIGGER AS $$
-DECLARE
-    c_batterie_min CONSTANT INTEGER := 20;
-    v_etat velo.etat%TYPE; v_bat velo.niveau_batterie%TYPE;
-    v_st velo.id_station%TYPE; v_adh adherent.date_adhesion%TYPE;
-BEGIN
-    IF NEW.date_heure_arrivee IS NOT NULL THEN RETURN NEW; END IF;
-    SELECT etat, niveau_batterie, id_station INTO v_etat, v_bat, v_st
-    FROM velo WHERE reference = NEW.reference FOR UPDATE;
-    IF v_etat IS DISTINCT FROM 'disponible' THEN
-        RAISE EXCEPTION 'Le vélo % n''est pas disponible (état : %)',
-            NEW.reference, v_etat;
-    END IF;
-    IF v_bat < c_batterie_min THEN
-        RAISE EXCEPTION 'Batterie insuffisante (% %%, min % %%)', v_bat, c_batterie_min;
-    END IF;
-    IF v_st IS DISTINCT FROM NEW.id_station_depart THEN
-        RAISE EXCEPTION 'Le vélo % n''est pas en station %',
-            NEW.reference, NEW.id_station_depart;
-    END IF;
-    SELECT date_adhesion INTO v_adh FROM adherent WHERE id_adherent = NEW.id_adherent;
-    IF CAST(v_adh + INTERVAL '1 year' AS DATE) < CAST(NEW.date_heure_depart AS DATE) THEN
-        RAISE EXCEPTION 'L''adhésion de l''adhérent % a expiré', NEW.id_adherent;
-    END IF;
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-\end{lstlisting}
+\texttt{drop.sql}. Les règles de disponibilité dynamiques sont garanties
+directement en base par deux \textbf{index uniques partiels}
+(\attr{uq\_emprunt\_velo\_en\_cours} et
+\attr{uq\_emprunt\_adherent\_en\_cours}, portant sur
+\attr{date\_heure\_arrivee IS NULL}) ainsi que par cinq \textbf{déclencheurs
+PL/pgSQL} : \attr{trg\_velo\_capacite} verrouille la station cible
+(\texttt{FOR UPDATE}) pour empêcher tout dépassement de \attr{nb\_bornes}, et
+\attr{trg\_emprunt\_depart} verrouille le vélo au départ d'un nouvel emprunt en
+cours afin de vérifier sa disponibilité, une batterie $\ge 20\,\%$, sa présence
+en station de départ et la validité de l'adhésion (moins d'un an).
 
 Deux autres triggers synchronisent automatiquement \rel{Velo} :
 \attr{trg\_emprunt\_apres\_depart} (\texttt{AFTER INSERT}) passe le vélo en
@@ -622,7 +615,53 @@ Deux autres triggers synchronisent automatiquement \rel{Velo} :
 le replace en \attr{'disponible'} dans la station d'arrivée (déclenchant ainsi
 \attr{trg\_velo\_capacite}) tout en ajoutant \attr{distance\_parcourue} à son
 \attr{kilometrage}. Enfin, \attr{trg\_station\_bornes} empêche de diminuer
-\attr{nb\_bornes} sous le nombre de vélos présents.
+\attr{nb\_bornes} sous le nombre de vélos présents (figure~\ref{fig:flux_triggers}).
+
+\begin{figure}[H]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+    etape/.style={draw=black!80, fill=white, rounded corners=4pt, thick,
+                  text width=2.85cm, minimum height=1.15cm, align=center, font=\scriptsize, inner sep=3pt},
+    etapegris/.style={etape, fill=black!6},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!85},
+    tag/.style={font=\scriptsize\bfseries, text=black, anchor=west}
+]
+    % Ligne 1 : Emprunt
+    \node[tag] at (-1.55, 1.05) {1. Départ (\texttt{emprunter()})};
+    \node[etapegris] (e1) at (0, 0)    {\textbf{\texttt{INSERT emprunt}}\\\tiny(\texttt{date\_arrivee = NULL})};
+    \node[etape]     (e2) at (3.65, 0) {\textbf{\texttt{BEFORE INSERT}}\\\texttt{trg\_emprunt\_depart}\\\tiny\texttt{FOR UPDATE}, 4 contrôles};
+    \node[etape]     (e3) at (7.30, 0) {\textbf{Index partiels}\\\tiny\texttt{uq\_emprunt\_velo\_*}\\et \texttt{adherent\_*}};
+    \node[etape]     (e4) at (10.95, 0){\textbf{\texttt{AFTER INSERT}}\\\texttt{trg\_emprunt\_}\\\texttt{apres\_depart}};
+    \node[etapegris] (e5) at (14.60, 0){\textbf{\rel{Velo} mis à jour}\\\tiny\texttt{en\_utilisation}\\\texttt{id\_station = NULL}};
+
+    \draw[arr] (e1) -- (e2);
+    \draw[arr] (e2) -- (e3);
+    \draw[arr] (e3) -- (e4);
+    \draw[arr] (e4) -- (e5);
+
+    % Ligne 2 : Restitution
+    \node[tag] at (-1.55, -1.55) {2. Restitution (\texttt{restituer()})};
+    \node[etapegris]      (r1) at (0, -2.6)    {\textbf{\texttt{UPDATE emprunt}}\\\tiny date/station arrivée\\+ distance (\rel{Distance})};
+    \node[etape]          (r2) at (3.65, -2.6) {\textbf{\texttt{AFTER UPDATE}}\\\texttt{trg\_emprunt\_arrivee}\\\tiny\texttt{UPDATE velo} (+ km)};
+    \node[etape]          (r3) at (7.30, -2.6) {\textbf{\texttt{BEFORE UPDATE}}\\\texttt{trg\_velo\_capacite}\\\tiny\texttt{FOR UPDATE}, vérif. bornes};
+    \node[etapegris]      (r4) at (10.95, -2.6){\textbf{\rel{Velo} restitué}\\\tiny\texttt{disponible} en station\\kilométrage cumulé};
+    \node[etape, dashed]  (r5) at (14.60, -2.6){\textbf{Si station pleine}\\\tiny\texttt{RAISE EXCEPTION}\\Rollback complet};
+
+    \draw[arr] (r1) -- (r2);
+    \draw[arr] (r2) -- (r3);
+    \draw[arr] (r3) -- (r4);
+    \draw[arr, dashed] (r3.north) to[bend left=18] node[above, font=\tiny, text=black] {\texttt{v\_nb >= v\_bornes}} (r5.north);
+
+    % Note bas : trg_station_bornes
+    \node[draw=black!50, fill=black!4, rounded corners=3pt, font=\scriptsize,
+          text width=17.4cm, align=center, inner sep=4pt] at (7.3, -4.05)
+        {\textbf{Contrôle complémentaire (\texttt{trg\_station\_bornes})} : tout \texttt{UPDATE nb\_bornes ON station} est refusé si la nouvelle capacité est inférieure au nombre de vélos déjà présents.};
+\end{tikzpicture}%
+}
+\caption{Enchaînement des triggers PostgreSQL et des index partiels lors d'un emprunt et d'une restitution}
+\label{fig:flux_triggers}
+\end{figure}
 
 \subsection{Conception des données (\texorpdfstring{\texttt{insert.sql}}{insert.sql})}
 
@@ -674,47 +713,6 @@ inspirées de Bordeaux Métropole : \textbf{12~communes}, \textbf{20~stations}
           \texttt{FOR UPDATE}).
 \end{itemize}
 
-\begin{lstlisting}[label=lst:requetes, caption={Extraits représentatifs de \texttt{consult.sql}, \texttt{stats.sql} et \texttt{update.sql}}]
--- C1 (consult.sql) : stations d'une commune (recherche partielle)
-CREATE OR REPLACE FUNCTION stations_commune(p_commune VARCHAR)
-RETURNS TABLE (commune VARCHAR, station VARCHAR, nb_bornes INTEGER,
-               nb_velos BIGINT, places_libres BIGINT) AS $$
-    SELECT c.nom_commune, s.nom_station, s.nb_bornes, COUNT(v.reference),
-           s.nb_bornes - COUNT(v.reference)
-    FROM station s JOIN commune c ON c.id_commune = s.id_commune
-    LEFT JOIN velo v ON v.id_station = s.id_station
-    WHERE c.nom_commune ILIKE '%' || p_commune || '%'
-    GROUP BY c.nom_commune, s.id_station, s.nom_station, s.nb_bornes;
-$$ LANGUAGE SQL;
-
--- S6 (stats.sql) : Top 3 des stations par commune (départs sur 30 jours)
-PREPARE classement_stations AS (
-    SELECT nom_commune, nom_station, nb_departs FROM (
-        SELECT c.nom_commune, s.nom_station, COUNT(e.id_emprunt) AS nb_departs,
-               RANK() OVER (PARTITION BY c.id_commune
-                            ORDER BY COUNT(e.id_emprunt) DESC) AS rang
-        FROM station s JOIN commune c ON c.id_commune = s.id_commune
-        LEFT JOIN emprunt e ON e.id_station_depart = s.id_station
-             AND e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days'
-        GROUP BY c.id_commune, c.nom_commune, s.id_station, s.nom_station
-    ) AS t WHERE rang <= 3 ORDER BY nom_commune, nb_departs DESC
-);
-
--- M2 (update.sql) : restitution avec lecture auto dans distance si omise
-CREATE OR REPLACE FUNCTION restituer(
-    p_reference VARCHAR, p_station INTEGER, p_distance NUMERIC DEFAULT NULL
-) RETURNS INTEGER AS $$
-    UPDATE emprunt e
-    SET id_station_arrivee = p_station, date_heure_arrivee = clock_timestamp(),
-        distance_parcourue = COALESCE(p_distance,
-            (SELECT d.distance_km FROM distance d
-             WHERE d.station_a = LEAST(e.id_station_depart, p_station)
-               AND d.station_b = GREATEST(e.id_station_depart, p_station)))
-    WHERE e.reference = p_reference AND e.date_heure_arrivee IS NULL
-    RETURNING e.id_emprunt;
-$$ LANGUAGE SQL;
-\end{lstlisting}
-
 \subsection{Validation automatisée des règles métier (\texorpdfstring{\texttt{demo.sql}}{demo.sql})}
 
 Le script \texttt{sql/demo.sql} exécute \textbf{22~scénarios} isolés chacun
@@ -738,6 +736,142 @@ E. Adhésion & E1 & Renouvellement de l'adhérent~27 (\attr{valide} passe de \te
 \caption{Synthèse des 22 scénarios de test de \texttt{sql/demo.sql}}
 \label{tab:demo}
 \end{table}
+
+% -------------------------------------------------------------------
+\section{Choix algorithmiques et optimisation des performances}
+
+Dans un SGBD, la complexité d'une requête se mesure en \textbf{nombre de pages
+mémoire chargées ou sauvegardées} ($|R|$ pages pour une table $R$, contenant
+chacune $T_R$ tuples). Nos choix d'implantation reposent sur deux leviers
+complémentaires (tous deux vérifiables via \texttt{EXPLAIN ANALYZE}) :
+l'\textbf{optimisation physique par arbres~B+} (figure~\ref{fig:opt_index}) et
+l'\textbf{optimisation algébrique des plans d'exécution}
+(figure~\ref{fig:opt_plans}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    bnode/.style={draw=black!80, fill=white, thick, font=\footnotesize\ttfamily, minimum height=0.65cm, inner sep=5pt},
+    page/.style={draw=black!75, fill=white, font=\footnotesize, minimum width=1.65cm, minimum height=0.85cm, align=center},
+    active/.style={draw=black!85, fill=black!12, thick, font=\footnotesize\bfseries, minimum width=1.65cm, minimum height=0.85cm, align=center},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80}
+]
+    % --- Arbre B+ partiel (en haut) ---
+    \node[font=\small\bfseries, anchor=west] at (0.0, 5.05) {Index partiel B+};
+    \node[font=\footnotesize, text=black!75, anchor=west] at (3.25, 5.05)
+        {(\texttt{WHERE date\_heure\_arrivee IS NULL})};
+
+    % Racine
+    \node[bnode, minimum width=3.4cm] (root) at (7.3, 4.10) {V0581 \quad|\quad V0588};
+    \node[font=\footnotesize, text=black!70, anchor=west] at (9.35, 4.10)
+        {Racine ($1$ page, $n \approx 100$)};
+
+    % Feuilles chaînées
+    \node[bnode, minimum width=3.2cm] (f1) at (4.5, 2.70) {V0581 \quad|\quad V0582};
+    \node[bnode, minimum width=3.2cm] (f2) at (10.1, 2.70) {V0588 \quad|\quad V0589};
+    \node[font=\footnotesize, text=black!70, anchor=west] at (12.05, 2.70)
+        {Feuilles chaînées};
+
+    \draw[arr] (root.south) -- (f1.north);
+    \draw[arr] (root.south) -- (f2.north);
+    \draw[arr] (f1.east) -- (f2.west);
+
+    % --- Pages disque de la table Emprunt (en bas) ---
+    \node[font=\small\bfseries, anchor=west] at (0.25, 1.35)
+        {Table \rel{Emprunt} ($|E|$ pages)};
+
+    \node[page]   (p1) at (1.10, 0.45) {Page 1\\[-2pt]\scriptsize terminés};
+    \node[page]   (p2) at (2.95, 0.45) {Page 2\\[-2pt]\scriptsize terminés};
+    \node[font=\normalsize] (d1) at (4.35, 0.45) {$\cdots$};
+    \node[active] (pk) at (5.80, 0.45) {Page $k$\\[-2pt]\scriptsize actif};
+    \node[font=\normalsize] (d2) at (7.25, 0.45) {$\cdots$};
+    \node[page]   (pm) at (8.70, 0.45) {Page $m$\\[-2pt]\scriptsize terminés};
+    \node[font=\normalsize] (d3) at (10.15, 0.45) {$\cdots$};
+    \node[active] (pn) at (11.65, 0.45) {Page $|E|$\\[-2pt]\scriptsize actif};
+
+    % Pointeurs directs depuis les feuilles B+ vers les pages actives
+    \draw[arr] (f1.south) -- (pk.north);
+    \draw[arr] (f2.south) -- (pn.north);
+
+    % Flèche parcours séquentiel (en dessous)
+    \draw[{Stealth[length=2mm]}-{Stealth[length=2mm]}, dashed, thick, draw=black!65]
+        (0.28, -0.45) -- (12.47, -0.45);
+    \node[font=\footnotesize, align=center] at (6.38, -1.05)
+        {\textbf{Sans index :} parcours séquentiel de $|E|$ pages\\[2pt]
+         \textbf{Avec index partiel :} accès direct en $O(1)$ page (hauteur B+ $\le 4$)};
+\end{tikzpicture}
+\caption{Accès aux emprunts actifs : parcours séquentiel contre index partiel en arbre B+}
+\label{fig:opt_index}
+\end{figure}
+
+\newpage
+En complément de ces index partiels, trois leviers réduisent le nombre de pages lues :
+\begin{itemize}
+    \item \textbf{Compacité des tuples (3FN)} : factoriser \rel{Modele} et \rel{Commune} remplace des chaînes répétées par une clé entière ($4$~octets), ce qui augmente $T_R$ et réduit $|R|$.
+    \item \textbf{Symétrie de \rel{Distance}} : la contrainte \texttt{station\_a < station\_b} divise $|\rel{Distance}|$ par $2$, avec accès direct par l'index B+ de clé primaire via \texttt{LEAST}/\texttt{GREATEST}.
+    \item \textbf{Passage à l'échelle} : les clés étrangères n'étant pas indexées automatiquement sous PostgreSQL, l'ajout d'index B+ sur \texttt{emprunt(date\_heure\_depart)} (plages 7/30~jours via les feuilles chaînées), \texttt{emprunt(id\_adherent)}, \texttt{emprunt(reference)} et \texttt{velo(id\_station)} maintient des temps stables à l'échelle métropolitaine.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    frame/.style={draw=black!35, fill=white, rounded corners=3pt},
+    op/.style={font=\normalsize\bfseries, text=black!90, align=center},
+    reln/.style={draw=black!80, fill=black!5, rounded corners=2pt, thick, font=\footnotesize\bfseries, inner sep=5pt},
+    edge/.style={thick, draw=black!75}
+]
+    % --- Plan 1 : Naïf (gauche) ---
+    \draw[frame] (0, 0.0) rectangle (6.5, 7.25);
+    \node[font=\small\bfseries] at (3.25, 6.75) {Plan naïf (filtrage tardif)};
+
+    \node[op]   (p1) at (3.25, 5.75) {$\pi$\\[-2pt]\normalfont\footnotesize\texttt{reference, id\_adherent}};
+    \node[op]   (s1) at (3.25, 4.40) {$\sigma$\\[-2pt]\normalfont\footnotesize\texttt{date\_depart >= J-30}};
+    \node[op]   (j1) at (3.25, 3.05) {$\bowtie$\\[-2pt]\normalfont\footnotesize\texttt{reference}};
+    \node[reln] (v1) at (1.55, 1.85) {\rel{Velo} ($V$)};
+    \node[reln] (e1) at (4.95, 1.85) {\rel{Emprunt} ($E$)};
+
+    \draw[edge] (p1) -- (s1) -- (j1);
+    \draw[edge] (j1) -- (v1);
+    \draw[edge] (j1) -- (e1);
+
+    \node[font=\footnotesize, align=center] at (3.25, 0.65)
+        {Jointure sur tout $|E|$\\
+         Coût : $|E| + |E| \cdot T_E \cdot C_V$};
+
+    % --- Flèche centrale de réécriture ---
+    \draw[-{Stealth[length=3mm]}, very thick, draw=black!80] (6.80, 3.65) --
+        node[above=3pt, font=\footnotesize\bfseries] {Poussée}
+        node[below=3pt, font=\footnotesize\bfseries] {de $\sigma$}
+        (8.50, 3.65);
+
+    % --- Plan 2 : Optimisé (droite) ---
+    \draw[frame] (8.8, 0.0) rectangle (15.3, 7.25);
+    \node[font=\small\bfseries] at (12.05, 6.75) {Plan optimisé (sélection poussée)};
+
+    \node[op]   (p2) at (12.05, 5.75) {$\pi$\\[-2pt]\normalfont\footnotesize\texttt{reference, id\_adherent}};
+    \node[op]   (j2) at (12.05, 4.40) {$\bowtie$\\[-2pt]\normalfont\footnotesize\texttt{reference}};
+    \node[reln] (v2) at (10.10, 3.05) {\rel{Velo} ($V$)};
+    \node[op]   (s2) at (13.05, 3.05) {$\sigma$\\[-2pt]\normalfont\footnotesize\texttt{date\_depart >= J-30}};
+    \node[reln] (e2) at (13.05, 1.85) {\rel{Emprunt} ($E$)};
+
+    \draw[edge] (p2) -- (j2);
+    \draw[edge] (j2) -- (v2);
+    \draw[edge] (j2) -- (s2) -- (e2);
+
+    \node[font=\footnotesize, align=center] at (12.05, 0.65)
+        {Réduction $|E_\sigma| \ll |E|$ avant $\bowtie$\\
+         Tri-fusion : $2|E_\sigma|\log_n |E_\sigma| + |V| + |E_\sigma|$};
+\end{tikzpicture}
+\caption{Optimisation algébrique : poussée des sélections ($\sigma$) avant jointure ($\bowtie$)}
+\label{fig:opt_plans}
+\end{figure}
+
+D'autres choix d'écriture de requêtes et de transactions limitent directement le coût d'exécution :
+\begin{itemize}
+    \item \textbf{Fenêtrage et anti-jointures (S6, C7, S4)} : le Top~3 par commune utilise \texttt{RANK() OVER (PARTITION BY ...)} en une passe et un tri ($O(|S|\log_n |S|)$ contre $O(|S|^2)$ en sous-requête corrélée) ; \texttt{NOT EXISTS} s'évalue par hachage ($|V|+|E|$) et les départs/arrivées sont comptés séparément sans produit cartésien.
+    \item \textbf{Requêtes préparées (\texttt{PREPARE} / PDO)} : l'analyse syntaxique et le calcul du plan d'exécution sont mutualisés sur les appels répétés.
+    \item \textbf{Concurrence ciblée (\texttt{FOR UPDATE})} : les verrous exclusifs portent sur une unique ligne identifiée par clé primaire (vélo ou station), sans bloquer le reste de la table.
+\end{itemize}
 
 % ===================================================================
 % CONCLUSION
