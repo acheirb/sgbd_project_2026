@@ -4,6 +4,16 @@
 //   $titre  : le titre de la page
 //   $espace : 'adherent', 'admin' ou null (pages communes) -> choisit les liens du menu
 //   et si besoin $message (succès, en vert) ou $erreur (refus, en rouge).
+
+// Écrit un lien du menu. Si c'est la page affichée, il reçoit la classe "actif"
+// (basename($_SERVER['PHP_SELF']) = le nom du fichier de la page, ex. "emprunter.php").
+function lien($page, $texte) {
+    $classe = '';
+    if (basename($_SERVER['PHP_SELF']) == $page) {
+        $classe = 'actif';
+    }
+    echo "<a class='$classe' href='$page'>$texte</a>";
+}
 ?>
 <!DOCTYPE html>
 <html>
@@ -18,28 +28,30 @@
     <a class="logo" href="index.php">Flotte de vélos</a>
 
     <?php if ($espace == 'adherent') { ?>
-        <a href="adherent.php">Mon espace</a>
-        <a href="emprunter.php">Emprunter</a>
-        <a href="historique.php">Historique</a>
-        <a href="stations.php">Stations</a>
+        <?php lien('adherent.php', 'Mon espace'); ?>
+        <?php lien('emprunter.php', 'Emprunter'); ?>
+        <?php lien('historique.php', 'Historique'); ?>
+        <?php lien('stations.php', 'Stations'); ?>
         <span class="qui">
             <?php echo $_SESSION['prenom'] . ' ' . $_SESSION['nom']; ?>
             · <a href="index.php">changer</a>
         </span>
 
     <?php } elseif ($espace == 'admin') { ?>
-        <a href="admin.php">Administration</a>
-        <a href="consultations.php">Consultations</a>
-        <a href="statistiques.php">Statistiques</a>
-        <a href="gestion.php">Gestion</a>
+        <?php lien('admin.php', 'Tableau de bord'); ?>
+        <?php lien('consultations.php', 'Consultations'); ?>
+        <?php lien('statistiques.php', 'Statistiques'); ?>
+        <?php lien('maintenance.php', 'Maintenance'); ?>
+        <?php lien('adhesions.php', 'Adhésions'); ?>
+        <?php lien('deplacer.php', 'Déplacer'); ?>
         <span class="qui">Administrateur · <a href="index.php">changer</a></span>
 
     <?php } else { ?>
-        <a href="index.php">Accueil</a>
+        <?php lien('index.php', 'Accueil'); ?>
         <?php if (isset($_SESSION['id_adherent'])) { ?>
-            <a href="adherent.php">Espace adhérent</a>
+            <?php lien('adherent.php', 'Espace adhérent'); ?>
         <?php } ?>
-        <a href="admin.php">Administration</a>
+        <?php lien('admin.php', 'Administration'); ?>
     <?php } ?>
 </nav>
 

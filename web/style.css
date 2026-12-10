@@ -33,6 +33,10 @@ nav a {
 nav a:hover {
     background: rgba(255, 255, 255, 0.15);
 }
+nav a.actif {                   /* la page affichée */
+    background: rgba(0, 0, 0, 0.2);
+    font-weight: bold;
+}
 nav .logo {
     font-weight: bold;
     font-size: 1.2em;
@@ -142,6 +146,20 @@ td form {                       /* petit formulaire dans une case de tableau (un
     color: var(--rouge);
 }
 
+/* Pastilles d'état des vélos (la classe est l'état lui-même : badge disponible...) */
+.badge.disponible     { background: var(--vert-clair); color: var(--vert); }
+.badge.en_utilisation { background: #e3f2fd; color: #1565c0; }
+.badge.maintenance    { background: #fff3e0; color: #e65100; }
+.badge.hors_service   { background: #eeeeee; color: #616161; }
+
+/* ---------- Sommaire en haut des pages longues ---------- */
+.sommaire {
+    background: white;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    padding: 10px 10px 10px 34px;
+}
+
 /* ---------- Cartes (blocs blancs côte à côte) ---------- */
 .cartes {
     display: flex;
@@ -162,6 +180,19 @@ td form {                       /* petit formulaire dans une case de tableau (un
 .carte form {
     border: none;
     padding: 0;
+}
+
+.cartes + .cartes {             /* deux rangées de cartes : un peu d'espace entre elles */
+    margin-top: 20px;
+}
+.chiffre {                      /* carte du tableau de bord admin : un grand nombre */
+    text-align: center;
+    padding: 16px;
+}
+.chiffre .nombre {
+    font-size: 2.4em;
+    font-weight: bold;
+    color: var(--vert);
 }
 
 /* ---------- Fenêtre de l'emprunt en cours, fixée en bas à droite ---------- */

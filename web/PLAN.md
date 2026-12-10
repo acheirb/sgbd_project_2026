@@ -17,10 +17,13 @@ Espace adhérent (l'adhérent choisi est retenu dans $_SESSION)
                            (pas de page de restitution : rendre = terminer l'emprunt en cours)
 
 Espace administration
-├── admin.php              menu (puis tableau de bord avec quelques chiffres)
-├── consultations.php      les SELECT de consult.sql (sans paramètre)
-├── statistiques.php       les 6 fonctions de stats.sql
-└── gestion.php            maintenance, renouvellement, déplacement (à découper : étape 3)
+├── admin.php              tableau de bord : quelques chiffres et liens
+├── consultations.php      les fonctions sans paramètre de consult.sql
+├── statistiques.php       les 6 fonctions de stats.sql (champs date et mois)
+├── maintenance.php        vélos en maintenance (bouton "Remettre en service") ;
+│                          mettre en maintenance : choisir une station, puis un de ses vélos
+├── adhesions.php          tous les adhérents, bouton "Renouveler" sur chaque ligne
+└── deplacer.php           remplissage des stations + formulaire de déplacement
 
 Pages communes : stations.php, stations_commune.php, velos_station.php
 
@@ -49,7 +52,7 @@ style.css        tout le style du site
    `session_start()` dans `connexion.php`
 3. ✅ Découpage adhérent : `adherent.php`, `emprunter.php`, `historique.php`,
    fenêtre `emprunt_en_cours.php` avec chronomètre
-4. Découpage admin : `gestion.php` devient `maintenance.php`, `adhesions.php`,
+4. ✅ Découpage admin : `gestion.php` devient `maintenance.php`, `adhesions.php`,
    `deplacer.php` ; `admin.php` devient un tableau de bord avec quelques chiffres
-5. Finitions : page active dans le menu, badges d'état des vélos
-6. Tests sur une copie de la base
+5. ✅ Finitions : page active dans le menu, badges d'état des vélos
+6. ✅ Tests sur une copie de la base

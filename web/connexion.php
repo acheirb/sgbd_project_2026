@@ -35,7 +35,9 @@ function tableau($lignes) {
     echo "</tr>";
     foreach ($lignes as $ligne) {
         echo "<tr>";
-        foreach ($ligne as $valeur) {
+        foreach ($ligne as $colonne => $valeur) {
+            // L'état d'un vélo devient une pastille colorée (classe CSS = l'état)
+            if ($colonne == 'etat') { $valeur = "<span class='badge $valeur'>$valeur</span>"; }
             // Les booléens (true / false) deviennent des pastilles colorées "oui" / "non"
             if ($valeur === true)  { $valeur = "<span class='badge oui'>oui</span>"; }
             if ($valeur === false) { $valeur = "<span class='badge non'>non</span>"; }

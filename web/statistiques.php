@@ -13,7 +13,7 @@ $utilisation = $pdo->query("SELECT * FROM utilisation_velos()")->fetchAll();
 $maintenance = $pdo->query("SELECT * FROM stats_maintenance()")->fetchAll();
 $classement  = $pdo->query("SELECT * FROM classement_stations()")->fetchAll();
 
-$requete = $pdo->prepare("SELECT * FROM velo_2(?)");
+$requete = $pdo->prepare("SELECT * FROM distances_semaine(?)");
 $requete->execute([$date]);
 $distances = $requete->fetchAll();
 
@@ -26,6 +26,16 @@ $espace = 'admin';
 require 'entete.php';
 ?>
 
+<!-- Sommaire : chaque lien "#s1" fait défiler jusqu'au titre qui a id="s1" -->
+<ul class="sommaire">
+    <li><a href="#s1">Emprunts par vélo (au total, et sur les 30 derniers jours)</a></li>
+    <li><a href="#s2">Distance totale et moyenne par vélo (semaine du <?php echo $date; ?>, lundi au dimanche)</a></li>
+    <li><a href="#s3">Vélos ayant fait au moins 10 trajets (30 derniers jours)</a></li>
+    <li><a href="#s4">Départs et arrivées par station (mois <?php echo $mois; ?> de cette année)</a></li>
+    <li><a href="#s5">Interventions et durée d'indisponibilité par vélo (dernière année)</a></li>
+    <li><a href="#s6">Top 3 des stations par commune (départs sur 30 jours)</a></li>
+</ul>
+
 <form method="get" action="statistiques.php">
     Date (distances) : <input type="date" name="date" value="<?php echo $date; ?>">
     Mois (fréquentation) :
@@ -37,22 +47,22 @@ require 'entete.php';
     <button>Actualiser</button>
 </form>
 
-<h2>Emprunts et adhérents différents par vélo (30 derniers jours)</h2>
+<h2 id="s1">Emprunts par vélo (au total, et sur les 30 derniers jours)</h2>
 <?php tableau($emprunts); ?>
 
-<h2>Distance totale et moyenne par vélo (7 jours avant le <?php echo $date; ?>)</h2>
+<h2 id="s2">Distance totale et moyenne par vélo (semaine du <?php echo $date; ?>, lundi au dimanche)</h2>
 <?php tableau($distances); ?>
 
-<h2>Vélos ayant fait au moins 10 trajets (30 derniers jours)</h2>
+<h2 id="s3">Vélos ayant fait au moins 10 trajets (30 derniers jours)</h2>
 <?php tableau($utilisation); ?>
 
-<h2>Départs et arrivées par station (mois <?php echo $mois; ?> de cette année)</h2>
+<h2 id="s4">Départs et arrivées par station (mois <?php echo $mois; ?> de cette année)</h2>
 <?php tableau($frequentation); ?>
 
-<h2>Interventions et durée d'indisponibilité par vélo (dernière année)</h2>
+<h2 id="s5">Interventions et durée d'indisponibilité par vélo (dernière année)</h2>
 <?php tableau($maintenance); ?>
 
-<h2>Top 3 des stations par commune (départs sur 30 jours)</h2>
+<h2 id="s6">Top 3 des stations par commune (départs sur 30 jours)</h2>
 <?php tableau($classement); ?>
 
 <?php require 'pied.php'; ?>
