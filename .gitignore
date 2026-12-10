@@ -22,15 +22,8 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 
-# Compilation LaTeX (rapport et slides)
-rapport/rapport.pdf
+# Compilation LaTeX (le PDF final du rapport reste versionné)
 *.aux
-*.nav
-*.snm
-*.vrb
-*.lof
-*.lot
-*.xdv
 *.bbl
 *.blg
 *.fdb_latexmk
@@ -43,4 +36,4 @@ rapport/rapport.pdf
 .env
 .env.example
 # Configuration locale du site (identifiants PostgreSQL)
-web/config.php
+src/config.php
