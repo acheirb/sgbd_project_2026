@@ -3,5 +3,7 @@
 ?>
 </main>
 
+<a class="haut" href="#">↑ Haut</a>
+
 </body>
 </html>

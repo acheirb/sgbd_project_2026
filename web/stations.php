@@ -1,16 +1,21 @@
 <?php
 require 'connexion.php';
 
-$resultat = $pdo->query("SELECT id_station, nom_station, adresse_station, nb_bornes
-                         FROM station
-                         ORDER BY nom_station");
-$stations = $resultat->fetchAll();
+$stations = rechercher($pdo, "SELECT id_station, nom_station, adresse_station, nb_bornes
+                              FROM station
+                              ORDER BY nom_station");
+$tronque = limiter($stations);
 
 $titre  = 'Liste des stations';
 $espace = null;
 require 'entete.php';
 ?>
 
+<?php champ_recherche(); ?>
+
+<?php if (count($stations) == 0) { ?>
+    <p>Aucun résultat.</p>
+<?php } else { ?>
 <table>
     <tr>
         <th>id</th>
@@ -29,5 +34,7 @@ require 'entete.php';
     <?php } ?>
 
 </table>
+<?php } ?>
+<?php if ($tronque) { note_limite(); } ?>
 
 <?php require 'pied.php'; ?>

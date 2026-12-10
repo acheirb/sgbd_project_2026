@@ -6,15 +6,15 @@ if (!isset($_SESSION['id_adherent'])) {
     exit;
 }
 
-$requete = $pdo->prepare("SELECT * FROM historique_adherent(?, ?)");
-$requete->execute([$_SESSION['nom'], $_SESSION['prenom']]);
-$historique = $requete->fetchAll();
+$historique = rechercher($pdo, "SELECT * FROM historique_adherent(?, ?)",
+                         [$_SESSION['nom'], $_SESSION['prenom']]);
 
 $titre  = 'Mon historique';
 $espace = 'adherent';
 require 'entete.php';
 ?>
 
+<?php champ_recherche(); ?>
 <?php tableau($historique); ?>
 
 <?php require 'pied.php'; ?>
