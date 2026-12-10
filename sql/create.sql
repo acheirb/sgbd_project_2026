@@ -75,10 +75,12 @@ CREATE TABLE adherent
     email                           VARCHAR(100)            NOT NULL,
     telephone                       VARCHAR(20)             NOT NULL,
     date_adhesion                   DATE                    NOT NULL DEFAULT CURRENT_DATE,
+    date_resiliation                DATE                            ,
     id_commune                      INTEGER                 NOT NULL,
     CONSTRAINT pk_adherent PRIMARY KEY (id_adherent),
     CONSTRAINT fk_adherent_commune FOREIGN KEY (id_commune) REFERENCES commune (id_commune),
-    CONSTRAINT uq_adherent_email UNIQUE (email)
+    CONSTRAINT uq_adherent_email UNIQUE (email),
+    CONSTRAINT ck_adherent_resiliation CHECK (date_resiliation IS NULL OR date_resiliation >= date_adhesion)
 );
 
 
@@ -120,6 +122,17 @@ CREATE TABLE intervention
 -- Règles de disponibilité
 -- Hypothèses : batterie minimale pour emprunter = 20 %, adhésion valable 1 an.
 -- ---------------------------------------------------------------------------
+
+-- Validité d'une adhésion à une date donnée : moins d'un an depuis l'adhésion (ou le
+-- dernier renouvellement) et pas de résiliation à cette date. Seule définition de la
+-- règle, utilisée par le trigger d'emprunt, les consultations et le site.
+CREATE FUNCTION adhesion_valide(p_id_adherent INTEGER, p_date DATE DEFAULT CURRENT_DATE)
+RETURNS BOOLEAN AS $$
+    SELECT CAST(a.date_adhesion + INTERVAL '1 year' AS DATE) >= p_date
+       AND (a.date_resiliation IS NULL OR a.date_resiliation > p_date)
+    FROM adherent a
+    WHERE a.id_adherent = p_id_adherent;
+$$ LANGUAGE SQL STABLE;
 
 -- Un vélo ne peut pas faire l'objet de plusieurs emprunts simultanés
 CREATE UNIQUE INDEX uq_emprunt_velo_en_cours
@@ -176,7 +189,7 @@ DECLARE
     v_etat         velo.etat%TYPE;
     v_batterie     velo.niveau_batterie%TYPE;
     v_station      velo.id_station%TYPE;
-    v_adhesion     adherent.date_adhesion%TYPE;
+    v_resiliation  adherent.date_resiliation%TYPE;
 BEGIN
     IF NEW.date_heure_arrivee IS NOT NULL THEN
         RETURN NEW;
@@ -196,8 +209,11 @@ BEGIN
         RAISE EXCEPTION 'Le vélo % n''est pas dans la station de départ %', NEW.reference, NEW.id_station_depart;
     END IF;
 
-    SELECT date_adhesion INTO v_adhesion FROM adherent WHERE id_adherent = NEW.id_adherent;
-    IF CAST(v_adhesion + INTERVAL '1 year' AS DATE) < CAST(NEW.date_heure_depart AS DATE) THEN
+    IF NOT adhesion_valide(NEW.id_adherent, CAST(NEW.date_heure_depart AS DATE)) THEN
+        SELECT date_resiliation INTO v_resiliation FROM adherent WHERE id_adherent = NEW.id_adherent;
+        IF v_resiliation IS NOT NULL THEN
+            RAISE EXCEPTION 'L''adhésion de l''adhérent % a été résiliée le %', NEW.id_adherent, v_resiliation;
+        END IF;
         RAISE EXCEPTION 'L''adhésion de l''adhérent % a expiré', NEW.id_adherent;
     END IF;
     RETURN NEW;

@@ -110,6 +110,9 @@ button {
 button:hover {
     opacity: 0.85;
 }
+button.danger {                 /* action irréversible ou sensible */
+    background: var(--rouge);
+}
 td form {                       /* formulaire intégré à une cellule */
     border: none;
     padding: 0;
@@ -144,6 +147,10 @@ td form {                       /* formulaire intégré à une cellule */
 .badge.non {
     background: var(--rouge-clair);
     color: var(--rouge);
+}
+.badge.resiliee {
+    background: #eeeeee;
+    color: #616161;
 }
 
 /* État des vélos : la classe reprend la valeur de velo.etat */

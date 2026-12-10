@@ -59,7 +59,10 @@ require 'entete.php';
             Depuis le <?php echo h($adhesion['date_adhesion']); ?><br>
             Jusqu'au <?php echo h($adhesion['date_fin']); ?>
         </p>
-        <?php if ($adhesion['valide']) { ?>
+        <?php if ($adhesion['date_resiliation'] !== null) { ?>
+            <span class="badge resiliee">Résiliée le <?php echo h($adhesion['date_resiliation']); ?></span>
+            : vous ne pouvez plus emprunter de vélo.
+        <?php } elseif ($adhesion['valide']) { ?>
             <span class="badge oui">Valide</span>
         <?php } else { ?>
             <span class="badge non">Expirée</span> : vous ne pouvez plus emprunter de vélo.

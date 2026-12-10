@@ -60,18 +60,10 @@ try {
         retour("Vélo " . $_POST['reference'] . " remis en service.");
     }
 
-    // ---- Suppressions ----
-    if (isset($_POST['supprimer_adherent'])) {
-        $resultat = appeler($pdo, "SELECT supprimer_adherent(?)", [$_POST['id_adherent']]);
-        retour("Adhérent $resultat.");
-    }
+    // ---- Suppression ----
     if (isset($_POST['supprimer_velo'])) {
         $resultat = appeler($pdo, "SELECT supprimer_velo(?)", [$_POST['reference']]);
         retour("Vélo " . $_POST['reference'] . " : $resultat.");
-    }
-    if (isset($_POST['supprimer_station'])) {
-        appeler($pdo, "SELECT supprimer_station(?)", [$_POST['station']]);
-        retour("Station supprimée.");
     }
 } catch (PDOException $e) {
     $erreur = erreur($e);
@@ -93,7 +85,7 @@ require 'entete.php';
 <ul class="sommaire">
     <li><a href="#ajouts">Ajouts : commune, adhérent, station, vélo</a></li>
     <li><a href="#modifs">Modifications : batterie, coordonnées, capacité, hors service</a></li>
-    <li><a href="#suppr">Suppressions : adhérent, vélo, station</a></li>
+    <li><a href="#suppr">Suppression d'un vélo (correction d'une erreur de saisie)</a></li>
 </ul>
 
 <!-- ======================= AJOUTS ======================= -->
@@ -236,41 +228,20 @@ require 'entete.php';
     </form>
 <?php } ?>
 
-<!-- ======================= SUPPRESSIONS ======================= -->
-<h2 id="suppr">Suppressions</h2>
-<p>L'historique (emprunts, interventions) n'est jamais détruit.</p>
-
-<h3>Supprimer un adhérent</h3>
-<form method="post" action="gestion.php">
-    <select name="id_adherent">
-        <?php foreach ($adherents as $a) { ?>
-            <option value="<?php echo h($a['id_adherent']); ?>"><?php echo h($a['nom'] . ' ' . $a['prenom']); ?></option>
-        <?php } ?>
-    </select>
-    <button name="supprimer_adherent" onclick="return confirm('Supprimer cet adhérent ?');">Supprimer</button>
-</form>
-<p>Sans historique d'emprunts : supprimé. Avec historique : anonymisé. Refusé s'il a un emprunt en cours.</p>
-
-<h3>Supprimer un vélo</h3>
+<!-- ======================= SUPPRESSION ======================= -->
+<h2 id="suppr">Supprimer un vélo</h2>
+<p>Réservé à la correction d'une erreur de saisie : pour retirer un vélo de la flotte,
+utiliser « Mettre hors service ». Les adhérents ne sont pas supprimés : leur adhésion
+se résilie depuis la page <a href="adhesions.php">Adhésions</a>.</p>
 <form method="post" action="gestion.php">
     <select name="reference">
         <?php foreach ($velos as $v) { ?>
             <option value="<?php echo h($v['reference']); ?>"><?php echo h($v['reference'] . ' (' . $v['etat'] . ')'); ?></option>
         <?php } ?>
     </select>
-    <button name="supprimer_velo" onclick="return confirm('Supprimer ce vélo ?');">Supprimer</button>
+    <button name="supprimer_velo" class="danger" onclick="return confirm('Supprimer ce vélo ?');">Supprimer</button>
 </form>
-<p>Sans historique : supprimé. Avec historique : retiré du service (hors service, sans station). Refusé s'il est en cours d'utilisation.</p>
-
-<h3>Supprimer une station</h3>
-<form method="post" action="gestion.php">
-    <select name="station">
-        <?php foreach ($stations as $s) { ?>
-            <option value="<?php echo h($s['id_station']); ?>"><?php echo h($s['nom_station']); ?></option>
-        <?php } ?>
-    </select>
-    <button name="supprimer_station" onclick="return confirm('Supprimer cette station ?');">Supprimer</button>
-</form>
-<p>Refusé si des vélos y sont garés (les déplacer d'abord) ou si elle apparaît dans l'historique des emprunts.</p>
+<p>Sans historique : supprimé. Avec historique : retiré du service (hors service, sans station).
+Refusé s'il est en cours d'utilisation.</p>
 
 <?php require 'pied.php'; ?>

@@ -10,7 +10,7 @@ $velos = $pdo->query("
 
 $adherents = $pdo->query("
     SELECT COUNT(*) AS total,
-           COUNT(*) FILTER (WHERE date_adhesion + INTERVAL '1 year' < CURRENT_DATE) AS expirees
+           COUNT(*) FILTER (WHERE NOT adhesion_valide(id_adherent)) AS non_valides
     FROM adherent")->fetch();
 
 $titre  = 'Administration';
@@ -32,8 +32,8 @@ require 'entete.php';
         vélos en maintenance
     </div>
     <div class="carte chiffre">
-        <div class="nombre"><?php echo h($adherents['expirees']); ?> / <?php echo h($adherents['total']); ?></div>
-        adhésions expirées
+        <div class="nombre"><?php echo h($adherents['non_valides']); ?> / <?php echo h($adherents['total']); ?></div>
+        adhésions expirées ou résiliées
     </div>
 </div>
 

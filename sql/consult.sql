@@ -113,11 +113,11 @@ RETURNS TABLE (reference VARCHAR, date_intervention DATE, nature VARCHAR, duree_
     ORDER BY v.reference;
 $$ LANGUAGE SQL;
 
--- Adhésion d'un adhérent : date de fin et validité
+-- Adhésion d'un adhérent : date de fin, date de résiliation éventuelle et validité
 CREATE OR REPLACE FUNCTION adhesion(p_nom VARCHAR, p_prenom VARCHAR)
-RETURNS TABLE (date_adhesion DATE, date_fin DATE, valide BOOLEAN) AS $$
+RETURNS TABLE (date_adhesion DATE, date_fin DATE, date_resiliation DATE, valide BOOLEAN) AS $$
     SELECT a.date_adhesion, CAST(a.date_adhesion + INTERVAL '1 year' AS DATE),
-           a.date_adhesion + INTERVAL '1 year' >= CURRENT_DATE
+           a.date_resiliation, adhesion_valide(a.id_adherent)
     FROM adherent a
     WHERE a.nom = p_nom AND a.prenom = p_prenom;
 $$ LANGUAGE SQL;

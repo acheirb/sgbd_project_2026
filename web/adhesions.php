@@ -2,20 +2,26 @@
 require 'connexion.php';
 
 try {
-    if (isset($_POST['id_adherent'])) {
+    if (isset($_POST['renouveler'])) {
         $requete = $pdo->prepare("SELECT renouveler_adhesion(?)");
         $requete->execute([$_POST['id_adherent']]);
         retour("Adhésion renouvelée jusqu'au " . $requete->fetchColumn() . ".");
+    }
+    if (isset($_POST['resilier'])) {
+        $requete = $pdo->prepare("SELECT resilier_adhesion(?)");
+        $requete->execute([$_POST['id_adherent']]);
+        retour("Adhésion résiliée le " . $requete->fetchColumn() . ".");
     }
 } catch (PDOException $e) {
     $erreur = erreur($e);
 }
 
-// Adhésions expirées en tête de liste.
+// Validité calculée par adhesion_valide() (create.sql) ; adhésions non valides en tête.
 $adherents = $pdo->query("
     SELECT id_adherent, nom, prenom, date_adhesion,
            CAST(date_adhesion + INTERVAL '1 year' AS DATE) AS date_fin,
-           date_adhesion + INTERVAL '1 year' >= CURRENT_DATE AS valide
+           date_resiliation,
+           adhesion_valide(id_adherent) AS valide
     FROM adherent
     ORDER BY valide, nom, prenom")->fetchAll();
 
@@ -24,13 +30,15 @@ $espace = 'admin';
 require 'entete.php';
 ?>
 
+<p>Résilier conserve l'adhérent et son historique ; renouveler une adhésion résiliée la réactive.</p>
+
 <table>
     <tr>
         <th>Nom</th>
         <th>Prénom</th>
         <th>Adhésion</th>
         <th>Fin</th>
-        <th>Valide</th>
+        <th>Statut</th>
         <th></th>
     </tr>
     <?php foreach ($adherents as $a) { ?>
@@ -40,8 +48,10 @@ require 'entete.php';
             <td><?php echo h($a['date_adhesion']); ?></td>
             <td><?php echo h($a['date_fin']); ?></td>
             <td>
-                <?php if ($a['valide']) { ?>
-                    <span class="badge oui">oui</span>
+                <?php if ($a['date_resiliation'] !== null) { ?>
+                    <span class="badge resiliee">résiliée le <?php echo h($a['date_resiliation']); ?></span>
+                <?php } elseif ($a['valide']) { ?>
+                    <span class="badge oui">valide</span>
                 <?php } else { ?>
                     <span class="badge non">expirée</span>
                 <?php } ?>
@@ -49,7 +59,13 @@ require 'entete.php';
             <td>
                 <form method="post" action="adhesions.php">
                     <input type="hidden" name="id_adherent" value="<?php echo h($a['id_adherent']); ?>">
-                    <button>Renouveler</button>
+                    <button name="renouveler">Renouveler</button>
+                    <?php if ($a['date_resiliation'] === null) { ?>
+                        <button name="resilier" class="danger"
+                                onclick="return confirm('Résilier cette adhésion ?');">
+                            Résilier
+                        </button>
+                    <?php } ?>
                 </form>
             </td>
         </tr>

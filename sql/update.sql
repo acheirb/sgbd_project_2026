@@ -62,13 +62,37 @@ $$ LANGUAGE plpgsql;
 
 -- Renouveler l'adhésion d'un adhérent : elle repart de la date du jour pour un an
 -- (hypothèse : une seule date d'adhésion est conservée, l'ancienne est écrasée).
--- Renvoie la nouvelle date de fin.
+-- Une adhésion résiliée est réactivée. Renvoie la nouvelle date de fin.
 CREATE OR REPLACE FUNCTION renouveler_adhesion(p_id_adherent INTEGER)
 RETURNS DATE AS $$
-    UPDATE adherent SET date_adhesion = CURRENT_DATE
+    UPDATE adherent SET date_adhesion = CURRENT_DATE, date_resiliation = NULL
     WHERE id_adherent = p_id_adherent
     RETURNING CAST(date_adhesion + INTERVAL '1 year' AS DATE);
 $$ LANGUAGE SQL;
+
+-- Résilier l'adhésion d'un adhérent, avec effet immédiat. L'adhérent et son historique
+-- sont conservés ; renouveler_adhesion le réactive. Refusé s'il a un emprunt en cours
+-- ou si l'adhésion est déjà résiliée. Renvoie la date de résiliation.
+CREATE OR REPLACE FUNCTION resilier_adhesion(p_id_adherent INTEGER)
+RETURNS DATE AS $$
+DECLARE
+    v_resiliation adherent.date_resiliation%TYPE;
+BEGIN
+    SELECT date_resiliation INTO v_resiliation
+    FROM adherent WHERE id_adherent = p_id_adherent FOR UPDATE;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Adhérent % inconnu', p_id_adherent;
+    END IF;
+    IF v_resiliation IS NOT NULL THEN
+        RAISE EXCEPTION 'L''adhésion de l''adhérent % est déjà résiliée (le %)', p_id_adherent, v_resiliation;
+    END IF;
+    IF EXISTS (SELECT 1 FROM emprunt WHERE id_adherent = p_id_adherent AND date_heure_arrivee IS NULL) THEN
+        RAISE EXCEPTION 'L''adhérent % a un emprunt en cours', p_id_adherent;
+    END IF;
+    UPDATE adherent SET date_resiliation = CURRENT_DATE WHERE id_adherent = p_id_adherent;
+    RETURN CURRENT_DATE;
+END;
+$$ LANGUAGE plpgsql;
 
 -- Rééquilibrer : déplacer jusqu'à p_nb vélos disponibles (les mieux chargés d'abord)
 -- d'une station vers une autre. La capacité de la station d'arrivée est contrôlée par
@@ -238,7 +262,8 @@ BEGIN
     IF EXISTS (SELECT 1 FROM emprunt WHERE id_adherent = p_id_adherent) THEN
         UPDATE adherent
         SET nom = 'Anonyme', prenom = 'Anonyme', adresse = 'Supprimée',
-            email = 'anonyme-' || id_adherent || '@supprime.invalid', telephone = '0000000000'
+            email = 'anonyme-' || id_adherent || '@supprime.invalid', telephone = '0000000000',
+            date_resiliation = COALESCE(date_resiliation, CURRENT_DATE)
         WHERE id_adherent = p_id_adherent;
         RETURN 'anonymisé';
     END IF;
