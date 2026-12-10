@@ -1,0 +1,192 @@
+/* style.css : tout le style du site. */
+
+/* Les couleurs, rangées dans des variables : on les change ici et tout le site suit. */
+:root {
+    --vert: #2e7d32;
+    --vert-clair: #e8f5e9;
+    --rouge: #c62828;
+    --rouge-clair: #ffebee;
+    --fond: #f4f6f4;
+    --bordure: #dde3dd;
+}
+
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    background: var(--fond);
+    color: #222;
+}
+
+/* ---------- Barre de navigation ---------- */
+nav {
+    display: flex;              /* les liens sur une ligne */
+    flex-wrap: wrap;
+    align-items: center;
+    background: var(--vert);
+    padding: 0 20px;
+}
+nav a {
+    color: white;
+    text-decoration: none;
+    padding: 14px 12px;
+}
+nav a:hover {
+    background: rgba(255, 255, 255, 0.15);
+}
+nav .logo {
+    font-weight: bold;
+    font-size: 1.2em;
+    margin-right: 20px;
+}
+nav .qui {                      /* "Léa Martin · changer", poussé à droite */
+    margin-left: auto;
+    color: white;
+}
+nav .qui a {
+    padding: 0;
+    text-decoration: underline;
+}
+
+/* ---------- Contenu de la page ---------- */
+main {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 10px 20px 60px;
+}
+h1 {
+    color: var(--vert);
+}
+h2 {
+    margin-top: 30px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--bordure);
+}
+
+/* ---------- Tableaux ---------- */
+table {
+    width: 100%;
+    border-collapse: collapse;  /* une seule bordure entre deux cases */
+    background: white;
+    margin: 10px 0;
+}
+th, td {
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--bordure);
+}
+th {
+    background: var(--vert);
+    color: white;
+}
+tr:nth-child(even) td {        /* une ligne sur deux légèrement grisée */
+    background: #f8faf8;
+}
+
+/* ---------- Formulaires ---------- */
+form {
+    background: white;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 10px 0;
+}
+input, select, button {
+    font: inherit;
+    padding: 6px 10px;
+    margin: 4px;
+    border: 1px solid var(--bordure);
+    border-radius: 6px;
+}
+button {
+    background: var(--vert);
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+button:hover {
+    opacity: 0.85;
+}
+td form {                       /* petit formulaire dans une case de tableau (un bouton) */
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: none;
+}
+
+/* ---------- Messages ---------- */
+.message {
+    padding: 10px 14px;
+    border-radius: 6px;
+}
+.succes {
+    background: var(--vert-clair);
+    color: var(--vert);
+}
+.erreur {
+    background: var(--rouge-clair);
+    color: var(--rouge);
+}
+
+/* ---------- Pastilles oui / non (valide, expirée...) ---------- */
+.badge {
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-size: 0.9em;
+}
+.badge.oui {
+    background: var(--vert-clair);
+    color: var(--vert);
+}
+.badge.non {
+    background: var(--rouge-clair);
+    color: var(--rouge);
+}
+
+/* ---------- Cartes (blocs blancs côte à côte) ---------- */
+.cartes {
+    display: flex;
+    flex-wrap: wrap;            /* passent les unes sous les autres sur un petit écran */
+    gap: 20px;
+}
+.carte {
+    flex: 1;
+    min-width: 260px;
+    background: white;
+    border: 1px solid var(--bordure);
+    border-radius: 8px;
+    padding: 4px 20px 16px;
+}
+.carte h2 {
+    border: none;
+}
+.carte form {
+    border: none;
+    padding: 0;
+}
+
+/* ---------- Fenêtre de l'emprunt en cours, fixée en bas à droite ---------- */
+.emprunts {
+    position: fixed;            /* reste au même endroit quand on fait défiler la page */
+    right: 20px;
+    bottom: 20px;
+    width: 300px;
+}
+.emprunt {
+    background: white;
+    border: 2px solid var(--vert);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 10px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.emprunt .chrono {
+    font-size: 2em;
+    font-weight: bold;
+    color: var(--vert);
+    font-variant-numeric: tabular-nums;   /* les chiffres ne "sautent" pas */
+}
+.emprunt form {
+    border: none;
+    padding: 0;
+    margin: 6px 0 0;
+}
