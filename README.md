@@ -14,7 +14,7 @@ Aucune installation n'est nécessaire pour un premier aperçu. Choisissez un adh
 
 ## Auteurs
 
-Achraf Safi, Reda Hasbi, Anas Rouchdi, Anas Abbarah, . Encadrant : S. Lombardy.
+Achraf Safi, Reda Hasbi, Anas Rouchdi, Anas Abbarah . Encadrant : S. Lombardy.
 
 ## Fonctionnalités principales
 
