@@ -110,6 +110,11 @@ button {
 button:hover {
     opacity: 0.85;
 }
+button:disabled {
+    background: #bdbdbd;
+    cursor: not-allowed;
+    opacity: 1;
+}
 button.danger {                 /* action irréversible ou sensible */
     background: var(--rouge);
 }
@@ -227,4 +232,8 @@ td form {                       /* formulaire intégré à une cellule */
     border: none;
     padding: 0;
     margin: 6px 0 0;
+}
+
+.emprunt select {               /* la liste des stations reste dans la fenêtre */
+    max-width: 100%;
 }

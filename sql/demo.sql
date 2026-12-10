@@ -88,11 +88,11 @@ ROLLBACK;
 
 \echo
 \echo '--- B1. V0031 (emprunt en cours depuis la station 1) rendu en station 2'
-\echo 'ATTENDU : le vélo redevient disponible en station 2 ; kilométrage 480 -> 481.8'
-\echo '          (distance 1.80 lue dans la table distance)'
+\echo 'ATTENDU : le vélo redevient disponible en station 2 ; kilométrage 480 -> 481.8 ;'
+\echo '          batterie 65 -> 61 % (distance 1.80 lue dans la table distance, 2 % par km)'
 BEGIN;
 SELECT restituer('V0031', 2) AS id_emprunt;
-SELECT reference, etat, id_station, kilometrage FROM velo WHERE reference = 'V0031';
+SELECT reference, etat, id_station, kilometrage, niveau_batterie FROM velo WHERE reference = 'V0031';
 ROLLBACK;
 
 \echo
@@ -196,6 +196,24 @@ BEGIN;
 SELECT valide AS avant FROM adhesion('Chevalier', 'Maël');
 SELECT renouveler_adhesion(27) AS nouvelle_fin;
 SELECT valide AS apres FROM adhesion('Chevalier', 'Maël');
+ROLLBACK;
+
+\echo
+\echo '--- E2. Résilier l''adhésion de l''adhérent 1, tenter un emprunt, résilier à nouveau, puis renouveler'
+\echo 'ATTENDU : date de résiliation ; ERREUR « a été résiliée le ... » ; ERREUR « déjà résiliée » ;'
+\echo '          après renouvellement, valide = t et date_resiliation vide'
+BEGIN;
+SELECT resilier_adhesion(1) AS date_resiliation;
+SELECT emprunter(1, 'V0002');
+ROLLBACK;
+BEGIN;
+SELECT resilier_adhesion(1);
+SELECT resilier_adhesion(1);
+ROLLBACK;
+BEGIN;
+SELECT resilier_adhesion(1);
+SELECT renouveler_adhesion(1) AS nouvelle_fin;
+SELECT date_resiliation, valide FROM adhesion('Martin', 'Léa');
 ROLLBACK;
 
 \echo

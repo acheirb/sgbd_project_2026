@@ -39,6 +39,12 @@ try {
             retour("Vélo " . $_POST['reference'] . " rendu. Merci !");
         }
     }
+    // Résiliation par l'adhérent lui-même (refusée s'il a un emprunt en cours)
+    if (isset($_POST['resilier'])) {
+        $requete = $pdo->prepare("SELECT resilier_adhesion(?)");
+        $requete->execute([$_SESSION['id_adherent']]);
+        retour("Votre adhésion est résiliée. Votre historique reste consultable.");
+    }
 } catch (PDOException $e) {
     $erreur = erreur($e);
 }
@@ -66,6 +72,15 @@ require 'entete.php';
             <span class="badge oui">Valide</span>
         <?php } else { ?>
             <span class="badge non">Expirée</span> : vous ne pouvez plus emprunter de vélo.
+        <?php } ?>
+
+        <?php if ($adhesion['date_resiliation'] === null) { ?>
+            <form method="post" action="adherent.php">
+                <button name="resilier" class="danger"
+                        onclick="return confirm('Résilier votre adhésion ? Vous ne pourrez plus emprunter de vélo.');">
+                    Résilier mon adhésion
+                </button>
+            </form>
         <?php } ?>
     </div>
 

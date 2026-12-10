@@ -65,6 +65,23 @@ function tableau($lignes) {
 // « ERROR: » ni les lignes de contexte (CONTEXT: ...).
 function erreur($e) {
     $brut  = $e->errorInfo[2] ?? $e->getMessage();
+
+    // Violation d'une contrainte (et non d'un trigger) : message en français.
+    $contraintes = [
+        'uq_emprunt_adherent_en_cours' => "Vous avez déjà un emprunt en cours",
+        'uq_emprunt_velo_en_cours'     => "Ce vélo fait déjà l'objet d'un emprunt en cours",
+        'uq_adherent_email'            => "Cette adresse électronique est déjà utilisée",
+        'pk_velo'                      => "Cette référence de vélo existe déjà",
+        'ck_velo_batterie'             => "Le niveau de batterie doit être compris entre 0 et 100",
+        'ck_station_nb_bornes'         => "Le nombre de bornes doit être strictement positif",
+        'ck_intervention_duree'        => "La durée d'intervention doit être strictement positive",
+    ];
+    foreach ($contraintes as $nom => $message) {
+        if (str_contains($brut, '"' . $nom . '"')) {
+            return $message;
+        }
+    }
+
     $texte = explode("\n", $brut)[0];
     return preg_replace('/^[A-Z]+: +/', '', $texte);
 }

@@ -13,7 +13,13 @@ $requete = $pdo->prepare("
 $requete->execute([$_SESSION['id_adherent']]);
 $panneau_emprunts = $requete->fetchAll();
 
-$panneau_stations = $pdo->query("SELECT id_station, nom_station FROM station ORDER BY nom_station")->fetchAll();
+// Places libres par station : une station pleine ne peut pas être choisie à l'arrivée.
+$panneau_stations = $pdo->query("
+    SELECT s.id_station, s.nom_station, s.nb_bornes - COUNT(v.reference) AS places
+    FROM station s
+    LEFT JOIN velo v ON v.id_station = s.id_station
+    GROUP BY s.id_station, s.nom_station, s.nb_bornes
+    ORDER BY s.nom_station")->fetchAll();
 ?>
 
 <?php if (count($panneau_emprunts) > 0) { ?>
@@ -28,7 +34,10 @@ $panneau_stations = $pdo->query("SELECT id_station, nom_station FROM station ORD
                 Arrivée :
                 <select name="station">
                     <?php foreach ($panneau_stations as $s) { ?>
-                        <option value="<?php echo h($s['id_station']); ?>"><?php echo h($s['nom_station']); ?></option>
+                        <option value="<?php echo h($s['id_station']); ?>" <?php if ($s['places'] <= 0) { echo 'disabled'; } ?>>
+                            <?php echo h($s['nom_station']); ?>
+                            (<?php echo $s['places'] <= 0 ? 'pleine' : h($s['places']) . ' places'; ?>)
+                        </option>
                     <?php } ?>
                 </select>
                 <button name="restituer">Rendre le vélo</button>

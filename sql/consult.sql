@@ -122,13 +122,13 @@ RETURNS TABLE (date_adhesion DATE, date_fin DATE, date_resiliation DATE, valide 
     WHERE a.nom = p_nom AND a.prenom = p_prenom;
 $$ LANGUAGE SQL;
 
--- Vélos empruntables (disponible, batterie >= 20 %), les plus récents d'abord
+-- Vélos empruntables (disponible, batterie >= batterie_min()), les plus récents d'abord
 CREATE OR REPLACE FUNCTION velos_empruntables()
 RETURNS TABLE (reference VARCHAR, nom_station VARCHAR, niveau_batterie INTEGER, date_mise_service DATE) AS $$
     SELECT v.reference, s.nom_station, v.niveau_batterie, v.date_mise_service
     FROM velo v
     JOIN station s ON s.id_station = v.id_station
-    WHERE v.etat = 'disponible' AND v.niveau_batterie >= 20
+    WHERE v.etat = 'disponible' AND v.niveau_batterie >= batterie_min()
     ORDER BY v.date_mise_service DESC, v.reference;
 $$ LANGUAGE SQL;
 

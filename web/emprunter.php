@@ -20,6 +20,19 @@ try {
     $erreur = erreur($e);
 }
 
+// Conditions vérifiées avant d'afficher la liste, pour ne pas proposer un emprunt
+// que le trigger refuserait ensuite.
+$requete = $pdo->prepare("SELECT reference FROM emprunt WHERE id_adherent = ? AND date_heure_arrivee IS NULL");
+$requete->execute([$_SESSION['id_adherent']]);
+$emprunt_en_cours = $requete->fetchColumn();
+
+$requete = $pdo->prepare("SELECT adhesion_valide(?)");
+$requete->execute([$_SESSION['id_adherent']]);
+$adhesion_valide = $requete->fetchColumn();
+
+// Vélos dont la batterie atteint le seuil (règle définie en SQL : velos_empruntables)
+$empruntables = array_column($pdo->query("SELECT reference FROM velos_empruntables()")->fetchAll(), 'reference');
+
 $stations = $pdo->query("SELECT nom_station FROM station ORDER BY nom_station")->fetchAll();
 
 $velos = [];
@@ -33,6 +46,14 @@ $titre  = 'Emprunter un vélo';
 $espace = 'adherent';
 require 'entete.php';
 ?>
+
+<?php if ($emprunt_en_cours !== false) { ?>
+    <p class="message erreur">Vous avez déjà le vélo <?php echo h($emprunt_en_cours); ?> :
+    rendez-le avant d'en emprunter un autre.</p>
+<?php } elseif (!$adhesion_valide) { ?>
+    <p class="message erreur">Votre adhésion n'est pas valide (expirée ou résiliée) :
+    vous ne pouvez pas emprunter de vélo.</p>
+<?php } else { ?>
 
 <form method="get" action="emprunter.php">
     Station :
@@ -68,15 +89,21 @@ require 'entete.php';
                         <?php echo h($v['niveau_batterie']); ?> %
                     </td>
                     <td>
-                        <form method="post" action="emprunter.php?station=<?php echo h(urlencode($station_choisie)); ?>">
-                            <input type="hidden" name="reference" value="<?php echo h($v['reference']); ?>">
-                            <button>Emprunter</button>
-                        </form>
+                        <?php if (in_array($v['reference'], $empruntables)) { ?>
+                            <form method="post" action="emprunter.php?station=<?php echo h(urlencode($station_choisie)); ?>">
+                                <input type="hidden" name="reference" value="<?php echo h($v['reference']); ?>">
+                                <button>Emprunter</button>
+                            </form>
+                        <?php } else { ?>
+                            <button disabled>Batterie insuffisante</button>
+                        <?php } ?>
                     </td>
                 </tr>
             <?php } ?>
         </table>
     <?php } ?>
+
+<?php } ?>
 
 <?php } ?>
 

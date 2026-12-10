@@ -54,3 +54,4 @@ DROP FUNCTION IF EXISTS trg_emprunt_depart();
 DROP FUNCTION IF EXISTS trg_emprunt_apres_depart();
 DROP FUNCTION IF EXISTS trg_emprunt_arrivee();
 DROP FUNCTION IF EXISTS adhesion_valide(INTEGER, DATE);
+DROP FUNCTION IF EXISTS batterie_min();

@@ -120,8 +120,16 @@ CREATE TABLE intervention
 
 -- ---------------------------------------------------------------------------
 -- Règles de disponibilité
--- Hypothèses : batterie minimale pour emprunter = 20 %, adhésion valable 1 an.
+-- Hypothèses : batterie minimale pour emprunter = 20 %, adhésion valable 1 an,
+-- consommation de 2 % de batterie par km parcouru.
 -- ---------------------------------------------------------------------------
+
+-- Seuil de batterie pour emprunter (en %), défini une seule fois : utilisé par le
+-- trigger d'emprunt et par la consultation velos_empruntables.
+-- 20 % = 10 km d'autonomie à 2 %/km, au-delà du plus long trajet du jeu de données.
+CREATE FUNCTION batterie_min() RETURNS INTEGER AS $$
+    SELECT 20;
+$$ LANGUAGE SQL IMMUTABLE;
 
 -- Validité d'une adhésion à une date donnée : moins d'un an depuis l'adhésion (ou le
 -- dernier renouvellement) et pas de résiliation à cette date. Seule définition de la
@@ -185,7 +193,7 @@ CREATE TRIGGER trg_station_bornes
 -- avec une date d'arrivée, ne sont pas contrôlés : ce sont des données historiques.)
 CREATE FUNCTION trg_emprunt_depart() RETURNS TRIGGER AS $$
 DECLARE
-    c_batterie_min CONSTANT INTEGER := 20;
+    c_batterie_min CONSTANT INTEGER := batterie_min();
     v_etat         velo.etat%TYPE;
     v_batterie     velo.niveau_batterie%TYPE;
     v_station      velo.id_station%TYPE;
@@ -242,10 +250,13 @@ CREATE TRIGGER trg_emprunt_apres_depart
 -- par trg_velo_capacite) et son kilométrage augmente de la distance parcourue
 CREATE FUNCTION trg_emprunt_arrivee() RETURNS TRIGGER AS $$
 BEGIN
+    -- Kilométrage augmenté et batterie diminuée de 2 % par km (au minimum 0 %)
     UPDATE velo
-    SET kilometrage = kilometrage + COALESCE(NEW.distance_parcourue, 0),
-        etat        = CASE WHEN etat = 'en_utilisation' THEN 'disponible' ELSE etat END,
-        id_station  = CASE WHEN etat = 'en_utilisation' THEN NEW.id_station_arrivee ELSE id_station END
+    SET kilometrage     = kilometrage + COALESCE(NEW.distance_parcourue, 0),
+        niveau_batterie = GREATEST(0, niveau_batterie
+                                      - CAST(ROUND(2 * COALESCE(NEW.distance_parcourue, 0)) AS INTEGER)),
+        etat            = CASE WHEN etat = 'en_utilisation' THEN 'disponible' ELSE etat END,
+        id_station      = CASE WHEN etat = 'en_utilisation' THEN NEW.id_station_arrivee ELSE id_station END
     WHERE reference = NEW.reference;
     RETURN NEW;
 END;
