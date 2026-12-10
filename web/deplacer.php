@@ -6,7 +6,7 @@ try {
     if (isset($_POST['deplacer'])) {
         $requete = $pdo->prepare("SELECT deplacer_velos(?, ?, ?)");
         $requete->execute([$_POST['depart'], $_POST['arrivee'], $_POST['nb']]);
-        $message = $requete->fetchColumn() . " vélo(s) déplacé(s).";
+        retour($requete->fetchColumn() . " vélo(s) déplacé(s).");
     }
 } catch (PDOException $e) {
     $erreur = erreur($e);
@@ -35,13 +35,13 @@ require 'entete.php';
     De :
     <select name="depart">
         <?php foreach ($stations as $s) { ?>
-            <option value="<?php echo $s['id_station']; ?>"><?php echo $s['nom_station']; ?></option>
+            <option value="<?php echo h($s['id_station']); ?>"><?php echo h($s['nom_station']); ?></option>
         <?php } ?>
     </select>
     vers :
     <select name="arrivee">
         <?php foreach ($stations as $s) { ?>
-            <option value="<?php echo $s['id_station']; ?>"><?php echo $s['nom_station']; ?></option>
+            <option value="<?php echo h($s['id_station']); ?>"><?php echo h($s['nom_station']); ?></option>
         <?php } ?>
     </select>
     Nombre : <input type="number" name="nb" min="1" value="1" required>

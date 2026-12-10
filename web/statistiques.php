@@ -29,19 +29,19 @@ require 'entete.php';
 <!-- Sommaire : chaque lien "#s1" fait défiler jusqu'au titre qui a id="s1" -->
 <ul class="sommaire">
     <li><a href="#s1">Emprunts par vélo (au total, et sur les 30 derniers jours)</a></li>
-    <li><a href="#s2">Distance totale et moyenne par vélo (semaine du <?php echo $date; ?>, lundi au dimanche)</a></li>
+    <li><a href="#s2">Distance totale et moyenne par vélo (semaine du <?php echo h($date); ?>, lundi au dimanche)</a></li>
     <li><a href="#s3">Vélos ayant fait au moins 10 trajets (30 derniers jours)</a></li>
-    <li><a href="#s4">Départs et arrivées par station (mois <?php echo $mois; ?> de cette année)</a></li>
+    <li><a href="#s4">Départs et arrivées par station (mois <?php echo h($mois); ?> de cette année)</a></li>
     <li><a href="#s5">Interventions et durée d'indisponibilité par vélo (dernière année)</a></li>
     <li><a href="#s6">Top 3 des stations par commune (départs sur 30 jours)</a></li>
 </ul>
 
 <form method="get" action="statistiques.php">
-    Date (distances) : <input type="date" name="date" value="<?php echo $date; ?>">
+    Date (distances) : <input type="date" name="date" value="<?php echo h($date); ?>">
     Mois (fréquentation) :
     <select name="mois">
         <?php for ($m = 1; $m <= 12; $m++) { ?>
-            <option <?php if ($m == $mois) { echo 'selected'; } ?>><?php echo $m; ?></option>
+            <option <?php if ($m == $mois) { echo 'selected'; } ?>><?php echo h($m); ?></option>
         <?php } ?>
     </select>
     <button>Actualiser</button>
@@ -50,13 +50,13 @@ require 'entete.php';
 <h2 id="s1">Emprunts par vélo (au total, et sur les 30 derniers jours)</h2>
 <?php tableau($emprunts); ?>
 
-<h2 id="s2">Distance totale et moyenne par vélo (semaine du <?php echo $date; ?>, lundi au dimanche)</h2>
+<h2 id="s2">Distance totale et moyenne par vélo (semaine du <?php echo h($date); ?>, lundi au dimanche)</h2>
 <?php tableau($distances); ?>
 
 <h2 id="s3">Vélos ayant fait au moins 10 trajets (30 derniers jours)</h2>
 <?php tableau($utilisation); ?>
 
-<h2 id="s4">Départs et arrivées par station (mois <?php echo $mois; ?> de cette année)</h2>
+<h2 id="s4">Départs et arrivées par station (mois <?php echo h($mois); ?> de cette année)</h2>
 <?php tableau($frequentation); ?>
 
 <h2 id="s5">Interventions et durée d'indisponibilité par vélo (dernière année)</h2>

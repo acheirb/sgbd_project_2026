@@ -30,7 +30,7 @@ require 'entete.php';
     <select name="station">
         <?php foreach ($stations as $s) { ?>
             <option <?php if ($s['nom_station'] == $station_choisie) { echo 'selected'; } ?>>
-                <?php echo $s['nom_station']; ?>
+                <?php echo h($s['nom_station']); ?>
             </option>
         <?php } ?>
     </select>
@@ -39,7 +39,7 @@ require 'entete.php';
 
 <?php if ($station_choisie != null) { ?>
 
-    <h2>Station <?php echo $station_choisie; ?></h2>
+    <h2>Station <?php echo h($station_choisie); ?></h2>
 
     <?php if (count($velos) == 0) { ?>
         <p>Aucun vélo disponible dans cette station.</p>
@@ -51,8 +51,8 @@ require 'entete.php';
             </tr>
             <?php foreach ($velos as $velo) { ?>
                 <tr>
-                    <td><?php echo $velo['reference']; ?></td>
-                    <td><?php echo $velo['niveau_batterie']; ?></td>
+                    <td><?php echo h($velo['reference']); ?></td>
+                    <td><?php echo h($velo['niveau_batterie']); ?></td>
                 </tr>
             <?php } ?>
         </table>

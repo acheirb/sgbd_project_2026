@@ -21,19 +21,19 @@ require 'entete.php';
 
 <div class="cartes">
     <div class="carte chiffre">
-        <div class="nombre"><?php echo $velos['disponibles']; ?></div>
+        <div class="nombre"><?php echo h($velos['disponibles']); ?></div>
         vélos disponibles
     </div>
     <div class="carte chiffre">
-        <div class="nombre"><?php echo $velos['en_utilisation']; ?></div>
+        <div class="nombre"><?php echo h($velos['en_utilisation']); ?></div>
         vélos en cours d'utilisation
     </div>
     <div class="carte chiffre">
-        <div class="nombre"><?php echo $velos['maintenance']; ?></div>
+        <div class="nombre"><?php echo h($velos['maintenance']); ?></div>
         vélos en maintenance
     </div>
     <div class="carte chiffre">
-        <div class="nombre"><?php echo $adherents['expirees']; ?> / <?php echo $adherents['total']; ?></div>
+        <div class="nombre"><?php echo h($adherents['expirees']); ?> / <?php echo h($adherents['total']); ?></div>
         adhésions expirées
     </div>
 </div>
@@ -56,6 +56,7 @@ require 'entete.php';
             <li><a href="maintenance.php">Maintenance des vélos</a></li>
             <li><a href="adhesions.php">Renouveler une adhésion</a></li>
             <li><a href="deplacer.php">Déplacer des vélos entre stations</a></li>
+            <li><a href="gestion.php">Ajouts, modifications et suppressions</a></li>
         </ul>
     </div>
 </div>

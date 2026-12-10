@@ -14,12 +14,18 @@ function lien($page, $texte) {
     }
     echo "<a class='$classe' href='$page'>$texte</a>";
 }
+
+// Message de succès laissé par retour() avant le rechargement de la page
+if (isset($_SESSION['flash'])) {
+    $message = $_SESSION['flash'];
+    unset($_SESSION['flash']);
+}
 ?>
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title><?php echo $titre; ?></title>
+    <title><?php echo h($titre); ?></title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,7 +39,7 @@ function lien($page, $texte) {
         <?php lien('historique.php', 'Historique'); ?>
         <?php lien('stations.php', 'Stations'); ?>
         <span class="qui">
-            <?php echo $_SESSION['prenom'] . ' ' . $_SESSION['nom']; ?>
+            <?php echo h($_SESSION['prenom'] . ' ' . $_SESSION['nom']); ?>
             · <a href="index.php">changer</a>
         </span>
 
@@ -44,6 +50,7 @@ function lien($page, $texte) {
         <?php lien('maintenance.php', 'Maintenance'); ?>
         <?php lien('adhesions.php', 'Adhésions'); ?>
         <?php lien('deplacer.php', 'Déplacer'); ?>
+        <?php lien('gestion.php', 'Gestion'); ?>
         <span class="qui">Administrateur · <a href="index.php">changer</a></span>
 
     <?php } else { ?>
@@ -64,11 +71,11 @@ if ($espace == 'adherent') {
 
 <main>
 
-<h1><?php echo $titre; ?></h1>
+<h1><?php echo h($titre); ?></h1>
 
 <?php if (isset($message)) { ?>
-    <p class="message succes"><?php echo $message; ?></p>
+    <p class="message succes"><?php echo h($message); ?></p>
 <?php } ?>
 <?php if (isset($erreur)) { ?>
-    <p class="message erreur">Refusé : <?php echo $erreur; ?></p>
+    <p class="message erreur">Refusé : <?php echo h($erreur); ?></p>
 <?php } ?>

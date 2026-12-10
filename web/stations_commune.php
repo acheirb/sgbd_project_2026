@@ -23,14 +23,14 @@ require 'entete.php';
 
 <!-- value="..." remet dans le champ le texte tapé, pour qu'il ne soit pas vidé après la recherche -->
 <form method="get" action="stations_commune.php">
-    Commune : <input type="text" name="commune" value="<?php echo $commune; ?>">
+    Commune : <input type="text" name="commune" value="<?php echo h($commune); ?>">
     <button>Rechercher</button>
 </form>
 
 <?php if ($commune !== null) { ?>
 
     <?php if (count($stations) == 0) { ?>
-        <p>Aucune station trouvée pour « <?php echo $commune; ?> ».</p>
+        <p>Aucune station trouvée pour « <?php echo h($commune); ?> ».</p>
     <?php } else { ?>
         <table>
             <tr>
@@ -42,11 +42,11 @@ require 'entete.php';
             </tr>
             <?php foreach ($stations as $s) { ?>
                 <tr>
-                    <td><?php echo $s['commune']; ?></td>
-                    <td><?php echo $s['station']; ?></td>
-                    <td><?php echo $s['nb_bornes']; ?></td>
-                    <td><?php echo $s['nb_velos']; ?></td>
-                    <td><?php echo $s['places_libres']; ?></td>
+                    <td><?php echo h($s['commune']); ?></td>
+                    <td><?php echo h($s['station']); ?></td>
+                    <td><?php echo h($s['nb_bornes']); ?></td>
+                    <td><?php echo h($s['nb_velos']); ?></td>
+                    <td><?php echo h($s['places_libres']); ?></td>
                 </tr>
             <?php } ?>
         </table>

@@ -20,6 +20,22 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
 
 
+// Protège un texte avant de l'écrire dans la page HTML : "<" devient "&lt;", etc.
+// À utiliser sur TOUT ce qui vient de la base ou d'un formulaire (sinon un nom comme
+// "<script>..." serait exécuté par le navigateur).
+function h($texte) {
+    return htmlspecialchars((string) $texte, ENT_QUOTES, 'UTF-8');
+}
+
+// Après une action réussie : on garde le message en session puis on recharge la page
+// (même adresse, en GET). Ainsi, actualiser la page ne refait pas l'action.
+// entete.php affiche ce message puis l'oublie.
+function retour($message) {
+    $_SESSION['flash'] = $message;
+    header('Location: ' . $_SERVER['REQUEST_URI']);
+    exit;
+}
+
 // Affiche le résultat d'une requête (le tableau renvoyé par fetchAll) en tableau HTML.
 // Les en-têtes sont les noms des colonnes de la requête.
 function tableau($lignes) {
@@ -30,17 +46,23 @@ function tableau($lignes) {
     echo "<table>";
     echo "<tr>";
     foreach (array_keys($lignes[0]) as $colonne) {
-        echo "<th>$colonne</th>";
+        echo "<th>" . h($colonne) . "</th>";
     }
     echo "</tr>";
     foreach ($lignes as $ligne) {
         echo "<tr>";
         foreach ($ligne as $colonne => $valeur) {
-            // L'état d'un vélo devient une pastille colorée (classe CSS = l'état)
-            if ($colonne == 'etat') { $valeur = "<span class='badge $valeur'>$valeur</span>"; }
-            // Les booléens (true / false) deviennent des pastilles colorées "oui" / "non"
-            if ($valeur === true)  { $valeur = "<span class='badge oui'>oui</span>"; }
-            if ($valeur === false) { $valeur = "<span class='badge non'>non</span>"; }
+            if ($valeur === true) {
+                // Les booléens (true / false) deviennent des pastilles colorées "oui" / "non"
+                $valeur = "<span class='badge oui'>oui</span>";
+            } elseif ($valeur === false) {
+                $valeur = "<span class='badge non'>non</span>";
+            } elseif ($colonne == 'etat') {
+                // L'état d'un vélo devient une pastille colorée (classe CSS = l'état)
+                $valeur = "<span class='badge " . h($valeur) . "'>" . h($valeur) . "</span>";
+            } else {
+                $valeur = h($valeur);
+            }
             echo "<td>$valeur</td>";
         }
         echo "</tr>";
@@ -52,6 +74,7 @@ function tableau($lignes) {
 // Son texte ressemble à "ERROR:  Le vélo V0001 n'est pas disponible\nCONTEXT: ..." :
 // on garde seulement le message, pour l'afficher sur la page.
 function erreur($e) {
-    $texte = explode("\n", $e->errorInfo[2])[0];
+    $brut  = $e->errorInfo[2] ?? $e->getMessage();
+    $texte = explode("\n", $brut)[0];
     return preg_replace('/^[A-Z]+: +/', '', $texte);
 }

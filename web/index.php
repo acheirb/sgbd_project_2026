@@ -16,8 +16,8 @@ require 'entete.php';
         <form method="get" action="adherent.php">
             <select name="id">
                 <?php foreach ($adherents as $a) { ?>
-                    <option value="<?php echo $a['id_adherent']; ?>">
-                        <?php echo $a['nom'] . ' ' . $a['prenom']; ?>
+                    <option value="<?php echo h($a['id_adherent']); ?>">
+                        <?php echo h($a['nom'] . ' ' . $a['prenom']); ?>
                     </option>
                 <?php } ?>
             </select>

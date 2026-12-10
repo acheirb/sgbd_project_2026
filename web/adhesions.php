@@ -6,7 +6,7 @@ try {
     if (isset($_POST['id_adherent'])) {
         $requete = $pdo->prepare("SELECT renouveler_adhesion(?)");
         $requete->execute([$_POST['id_adherent']]);
-        $message = "Adhésion renouvelée jusqu'au " . $requete->fetchColumn() . ".";
+        retour("Adhésion renouvelée jusqu'au " . $requete->fetchColumn() . ".");
     }
 } catch (PDOException $e) {
     $erreur = erreur($e);
@@ -36,10 +36,10 @@ require 'entete.php';
     </tr>
     <?php foreach ($adherents as $a) { ?>
         <tr>
-            <td><?php echo $a['nom']; ?></td>
-            <td><?php echo $a['prenom']; ?></td>
-            <td><?php echo $a['date_adhesion']; ?></td>
-            <td><?php echo $a['date_fin']; ?></td>
+            <td><?php echo h($a['nom']); ?></td>
+            <td><?php echo h($a['prenom']); ?></td>
+            <td><?php echo h($a['date_adhesion']); ?></td>
+            <td><?php echo h($a['date_fin']); ?></td>
             <td>
                 <?php if ($a['valide']) { ?>
                     <span class="badge oui">oui</span>
@@ -49,7 +49,7 @@ require 'entete.php';
             </td>
             <td>
                 <form method="post" action="adhesions.php">
-                    <input type="hidden" name="id_adherent" value="<?php echo $a['id_adherent']; ?>">
+                    <input type="hidden" name="id_adherent" value="<?php echo h($a['id_adherent']); ?>">
                     <button>Renouveler</button>
                 </form>
             </td>

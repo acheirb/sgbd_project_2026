@@ -23,15 +23,15 @@ $panneau_stations = $pdo->query("SELECT id_station, nom_station FROM station ORD
 <div class="emprunts">
     <?php foreach ($panneau_emprunts as $e) { ?>
         <div class="emprunt">
-            <b>Vélo <?php echo $e['reference']; ?></b>, parti de <?php echo $e['nom_station']; ?>
-            <div class="chrono" data-secondes="<?php echo $e['secondes']; ?>"></div>
+            <b>Vélo <?php echo h($e['reference']); ?></b>, parti de <?php echo h($e['nom_station']); ?>
+            <div class="chrono" data-secondes="<?php echo h($e['secondes']); ?>"></div>
 
             <form method="post" action="adherent.php">
-                <input type="hidden" name="reference" value="<?php echo $e['reference']; ?>">
+                <input type="hidden" name="reference" value="<?php echo h($e['reference']); ?>">
                 Arrivée :
                 <select name="station">
                     <?php foreach ($panneau_stations as $s) { ?>
-                        <option value="<?php echo $s['id_station']; ?>"><?php echo $s['nom_station']; ?></option>
+                        <option value="<?php echo h($s['id_station']); ?>"><?php echo h($s['nom_station']); ?></option>
                     <?php } ?>
                 </select>
                 <button name="restituer">Rendre le vélo</button>

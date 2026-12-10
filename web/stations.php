@@ -23,10 +23,10 @@ require 'entete.php';
 
     <?php foreach ($stations as $station) { ?>
         <tr>
-            <td><?php echo $station['id_station']; ?></td>
-            <td><?php echo $station['nom_station']; ?></td>
-            <td><?php echo $station['adresse_station']; ?></td>
-            <td><?php echo $station['nb_bornes']; ?></td>
+            <td><?php echo h($station['id_station']); ?></td>
+            <td><?php echo h($station['nom_station']); ?></td>
+            <td><?php echo h($station['adresse_station']); ?></td>
+            <td><?php echo h($station['nb_bornes']); ?></td>
         </tr>
     <?php } ?>
 

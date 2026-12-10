@@ -23,11 +23,14 @@ Espace administration
 ├── maintenance.php        vélos en maintenance (bouton "Remettre en service") ;
 │                          mettre en maintenance : choisir une station, puis un de ses vélos
 ├── adhesions.php          tous les adhérents, bouton "Renouveler" sur chaque ligne
-└── deplacer.php           remplissage des stations + formulaire de déplacement
+├── deplacer.php           remplissage des stations + formulaire de déplacement
+└── gestion.php            ajouts (commune, adhérent, station, vélo), modifications (batterie,
+                           coordonnées, capacité, hors service) et suppressions (adhérent,
+                           vélo, station) : un formulaire par fonction de update.sql
 
 Pages communes : stations.php, stations_commune.php, velos_station.php
 
-connexion.php    connexion à la base, session_start(), fonctions tableau() et erreur()
+connexion.php    connexion à la base, session_start(), fonctions h(), retour(), tableau(), erreur()
 entete.php       début de chaque page : <head>, CSS, barre de navigation, messages
 pied.php         fin de chaque page
 style.css        tout le style du site
@@ -43,6 +46,11 @@ style.css        tout le style du site
   le contenu, et `require 'pied.php';`.
 - Messages : la page remplit `$message` (succès, en vert) ou `$erreur` (refus d'un trigger,
   en rouge), et `entete.php` les affiche.
+- Tout texte venant de la base ou d'un formulaire est écrit avec `h(...)`
+  (`<?php echo h($x); ?>`), sinon il pourrait injecter du HTML ou du JavaScript.
+- Après une action POST réussie, la page appelle `retour("message")` : le message est gardé
+  en session et la page est rechargée en GET (actualiser ne refait pas l'action).
+  En cas de refus, on reste sur la page avec `$erreur`.
 
 ## Étapes
 
@@ -56,3 +64,7 @@ style.css        tout le style du site
    `deplacer.php` ; `admin.php` devient un tableau de bord avec quelques chiffres
 5. ✅ Finitions : page active dans le menu, badges d'état des vélos
 6. ✅ Tests sur une copie de la base
+7. ✅ Sécurité et mise à jour : sorties échappées (`h()`), redirection après POST (`retour()`),
+   restitution réservée au propriétaire de l'emprunt, nouvelle page `gestion.php`,
+   consultations complétées (vélos empruntables, durées, distance entre stations)
+   (non testé avec PHP : à vérifier en lançant `make run`)

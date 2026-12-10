@@ -7,6 +7,11 @@ if (isset($_GET['id'])) {
     $requete = $pdo->prepare("SELECT id_adherent, nom, prenom FROM adherent WHERE id_adherent = ?");
     $requete->execute([$_GET['id']]);
     $a = $requete->fetch();
+    // Identifiant inconnu : on ne retient rien et on retourne à l'accueil
+    if ($a === false) {
+        header('Location: index.php');
+        exit;
+    }
     $_SESSION['id_adherent'] = $a['id_adherent'];
     $_SESSION['nom']         = $a['nom'];
     $_SESSION['prenom']      = $a['prenom'];
@@ -21,9 +26,18 @@ if (!isset($_SESSION['id_adherent'])) {
 // Restitution, envoyée par la fenêtre "emprunt en cours" (emprunt_en_cours.php)
 try {
     if (isset($_POST['restituer'])) {
-        $requete = $pdo->prepare("SELECT restituer(?, ?)");
-        $requete->execute([$_POST['reference'], $_POST['station']]);
-        $message = "Vélo " . $_POST['reference'] . " rendu. Merci !";
+        // On ne peut rendre que son propre vélo : on vérifie que cet emprunt en cours
+        // appartient bien à l'adhérent connecté.
+        $requete = $pdo->prepare("SELECT 1 FROM emprunt
+                                  WHERE reference = ? AND id_adherent = ? AND date_heure_arrivee IS NULL");
+        $requete->execute([$_POST['reference'], $_SESSION['id_adherent']]);
+        if ($requete->fetch() === false) {
+            $erreur = "vous n'avez pas d'emprunt en cours pour le vélo " . $_POST['reference'] . ".";
+        } else {
+            $requete = $pdo->prepare("SELECT restituer(?, ?)");
+            $requete->execute([$_POST['reference'], $_POST['station']]);
+            retour("Vélo " . $_POST['reference'] . " rendu. Merci !");
+        }
     }
 } catch (PDOException $e) {
     $erreur = erreur($e);
@@ -43,8 +57,8 @@ require 'entete.php';
     <div class="carte">
         <h2>Mon adhésion</h2>
         <p>
-            Depuis le <?php echo $adhesion['date_adhesion']; ?><br>
-            Jusqu'au <?php echo $adhesion['date_fin']; ?>
+            Depuis le <?php echo h($adhesion['date_adhesion']); ?><br>
+            Jusqu'au <?php echo h($adhesion['date_fin']); ?>
         </p>
         <?php if ($adhesion['valide']) { ?>
             <span class="badge oui">Valide</span>
