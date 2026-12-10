@@ -61,7 +61,7 @@ make run DB_USER=postgres DB_PASS=mon_mot_de_passe
 ```
 
 Cette commande :
-1. génère `web/config.php` à partir des variables `DB_*` ;
+1. génère `src/config.php` à partir des variables `DB_*` ;
 2. crée la base `flotte_velos` si elle n'existe pas, puis la (re)charge (`drop`, `create`, `insert`, `consult`, `stats`, `update`) ;
 3. lance le site sur <http://localhost:8000>.
 
@@ -73,10 +73,10 @@ Cette commande :
 |---|---|
 | `make` | Affiche l'aide. |
 | `make run` | Fait `config`, `db` puis `serve`. |
-| `make config` | Crée `web/config.php` s'il n'existe pas. |
+| `make config` | Crée `src/config.php` s'il n'existe pas. |
 | `make db` | Recrée la base et recharge les données et les fonctions. |
 | `make serve` | Lance le site avec le serveur intégré de PHP. |
-| `make clean` | Supprime `web/config.php`. |
+| `make clean` | Supprime `src/config.php`. |
 | `make db-zzz` / `make deploy` | Charge la base, puis envoie le site sur le serveur de l'école (`zzz.bordeaux-inp.fr`). |
 
 ### Variables
@@ -92,15 +92,15 @@ Cette commande :
 
 Exemple : `make serve PORT=9000`.
 
-`web/config.php` contient le mot de passe et n'est pas versionné. Il n'est créé que s'il n'existe pas encore : après un changement d'identifiants, faites `make clean`, puis `make config`. Vous pouvez aussi le créer à la main en copiant `web/config.example.php`.
+`src/config.php` contient le mot de passe et n'est pas versionné. Il n'est créé que s'il n'existe pas encore : après un changement d'identifiants, faites `make clean`, puis `make config`. Vous pouvez aussi le créer à la main en copiant `src/config.example.php`.
 
 ### Sans `make`
 
 ```bash
 createdb flotte_velos
 for f in drop create insert consult stats update; do psql -d flotte_velos -f sql/$f.sql; done
-cp web/config.example.php web/config.php   # puis renseigner les identifiants
-php -S localhost:8000 -t web
+cp src/config.example.php src/config.php   # puis renseigner les identifiants
+php -S localhost:8000 -t src
 ```
 
 ## Utilisation
@@ -140,7 +140,7 @@ php -S localhost:8000 -t web
 │   ├── stats.sql                   # Fonctions statistiques
 │   ├── update.sql                  # Ajouts, modifications, résiliation, suppressions
 │   └── demo.sql                    # Scénarios de test des règles et des triggers
-└── web/
+└── src/
     ├── index.php                   # Accueil : choix adhérent / administration
     ├── adherent.php, emprunter.php, historique.php, emprunt_en_cours.php
     │                               # Espace adhérent

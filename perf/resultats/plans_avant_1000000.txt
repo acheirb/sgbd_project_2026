@@ -1,0 +1,75 @@
+=== P1. Historique d'un adhérent (filtre sur id_adherent) ===
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Gather Merge (actual time=57.733..63.571 rows=21.00 loops=1)
+   Workers Planned: 2
+   Workers Launched: 2
+   Buffers: shared hit=11103
+   InitPlan 1
+     ->  Seq Scan on adherent (actual time=0.039..4.599 rows=1.00 loops=1)
+           Filter: (((nom)::text = 'Nom50'::text) AND ((prenom)::text = 'Prenom50'::text))
+           Rows Removed by Filter: 50057
+           Buffers: shared hit=715
+   ->  Sort (actual time=27.748..27.749 rows=7.00 loops=3)
+         Sort Key: e.date_heure_depart DESC
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=10388
+         Worker 0:  Sort Method: quicksort  Memory: 25kB
+         Worker 1:  Sort Method: quicksort  Memory: 25kB
+         ->  Parallel Seq Scan on emprunt e (actual time=2.451..27.649 rows=7.00 loops=3)
+               Filter: (id_adherent = (InitPlan 1).col1)
+               Rows Removed by Filter: 333468
+               Buffers: shared hit=10314
+ Planning:
+   Buffers: shared hit=156
+ Planning Time: 4.285 ms
+ Execution Time: 63.646 ms
+(23 rows)
+
+=== P2. Distances d'une semaine (filtre sur une plage de dates) ===
+                                                                                                                       QUERY PLAN                                                                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate (actual time=127.261..133.179 rows=50.00 loops=1)
+   Group Key: reference
+   Buffers: shared hit=10390
+   ->  Gather Merge (actual time=127.226..133.106 rows=121.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=10390
+         ->  Sort (actual time=106.314..106.315 rows=40.33 loops=3)
+               Sort Key: reference
+               Sort Method: quicksort  Memory: 28kB
+               Buffers: shared hit=10390
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Parallel Seq Scan on emprunt (actual time=63.961..106.218 rows=40.33 loops=3)
+                     Filter: ((date_heure_depart >= date_trunc('week'::text, ((CURRENT_DATE - 7))::timestamp with time zone)) AND (date_heure_depart < (date_trunc('week'::text, ((CURRENT_DATE - 7))::timestamp with time zone) + '7 days'::interval)))
+                     Rows Removed by Filter: 333435
+                     Buffers: shared hit=10314
+ Planning:
+   Buffers: shared hit=47
+ Planning Time: 0.305 ms
+ Execution Time: 133.230 ms
+(21 rows)
+
+=== P3. Départs d'une station sur 30 jours (classement) ===
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate (actual time=44.979..49.946 rows=1.00 loops=1)
+   Buffers: shared hit=10314
+   ->  Gather (actual time=44.788..49.938 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=10314
+         ->  Partial Aggregate (actual time=24.979..24.980 rows=1.00 loops=3)
+               Buffers: shared hit=10314
+               ->  Parallel Seq Scan on emprunt (actual time=10.131..24.974 rows=4.00 loops=3)
+                     Filter: ((id_station_depart = 5) AND (date_heure_depart >= (CURRENT_DATE - '30 days'::interval)))
+                     Rows Removed by Filter: 333471
+                     Buffers: shared hit=10314
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.118 ms
+ Execution Time: 49.971 ms
+(16 rows)
+

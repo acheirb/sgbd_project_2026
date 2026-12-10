@@ -1,0 +1,5 @@
+jamais_NOT_IN@@SELECT v.reference FROM velo v WHERE v.reference NOT IN (SELECT reference FROM emprunt)
+jamais_NOT_EXISTS@@SELECT v.reference FROM velo v WHERE NOT EXISTS (SELECT 1 FROM emprunt e WHERE e.reference = v.reference)
+jamais_LEFT_JOIN@@SELECT v.reference FROM velo v LEFT JOIN emprunt e ON e.reference = v.reference WHERE e.id_emprunt IS NULL
+top3_RANK@@SELECT * FROM classement_stations()
+top3_correlee@@WITH dep AS (SELECT c.id_commune, s.id_station, COUNT(e.id_emprunt) AS nb FROM station s JOIN commune c ON c.id_commune = s.id_commune LEFT JOIN emprunt e ON e.id_station_depart = s.id_station AND e.date_heure_depart >= CURRENT_DATE - INTERVAL '30 days' GROUP BY c.id_commune, s.id_station) SELECT d.id_commune, d.id_station, d.nb FROM dep d WHERE (SELECT COUNT(*) FROM dep d2 WHERE d2.id_commune = d.id_commune AND d2.nb > d.nb) < 3

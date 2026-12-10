@@ -1,0 +1,57 @@
+=== P1. Historique d'un adhérent (filtre sur id_adherent) ===
+                                        QUERY PLAN                                         
+-------------------------------------------------------------------------------------------
+ Sort (actual time=2.810..2.812 rows=18.00 loops=1)
+   Sort Key: e.date_heure_depart DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=119
+   InitPlan 1
+     ->  Seq Scan on adherent (actual time=0.065..0.176 rows=1.00 loops=1)
+           Filter: (((nom)::text = 'Nom50'::text) AND ((prenom)::text = 'Prenom50'::text))
+           Rows Removed by Filter: 557
+           Buffers: shared hit=8
+   ->  Seq Scan on emprunt e (actual time=0.505..2.349 rows=18.00 loops=1)
+         Filter: (id_adherent = (InitPlan 1).col1)
+         Rows Removed by Filter: 10408
+         Buffers: shared hit=116
+ Planning:
+   Buffers: shared hit=156
+ Planning Time: 7.966 ms
+ Execution Time: 2.903 ms
+(17 rows)
+
+=== P2. Distances d'une semaine (filtre sur une plage de dates) ===
+                                                                                                                    QUERY PLAN                                                                                                                     
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ GroupAggregate (actual time=6.567..6.642 rows=50.00 loops=1)
+   Group Key: reference
+   Buffers: shared hit=111
+   ->  Sort (actual time=6.513..6.521 rows=121.00 loops=1)
+         Sort Key: reference
+         Sort Method: quicksort  Memory: 28kB
+         Buffers: shared hit=111
+         ->  Seq Scan on emprunt (actual time=0.033..6.413 rows=121.00 loops=1)
+               Filter: ((date_heure_depart >= date_trunc('week'::text, ((CURRENT_DATE - 7))::timestamp with time zone)) AND (date_heure_depart < (date_trunc('week'::text, ((CURRENT_DATE - 7))::timestamp with time zone) + '7 days'::interval)))
+               Rows Removed by Filter: 10305
+               Buffers: shared hit=108
+ Planning:
+   Buffers: shared hit=38
+ Planning Time: 0.425 ms
+ Execution Time: 6.701 ms
+(15 rows)
+
+=== P3. Départs d'une station sur 30 jours (classement) ===
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=1.306..1.307 rows=1.00 loops=1)
+   Buffers: shared hit=108
+   ->  Seq Scan on emprunt (actual time=0.020..1.302 rows=12.00 loops=1)
+         Filter: ((id_station_depart = 5) AND (date_heure_depart >= (CURRENT_DATE - '30 days'::interval)))
+         Rows Removed by Filter: 10414
+         Buffers: shared hit=108
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.176 ms
+ Execution Time: 1.336 ms
+(10 rows)
+

@@ -1,0 +1,13 @@
+Tables sans index de performance :
+emprunt  10426 lignes, 1168 kB
+Taille des index de performance :
+idx_emprunt_adherent  120 kB
+idx_emprunt_depart  96 kB
+idx_emprunt_reference  104 kB
+idx_emprunt_station_arrivee  168 kB
+idx_emprunt_station_depart  104 kB
+idx_intervention_velo  40 kB
+idx_station_commune  16 kB
+idx_velo_station_etat  16 kB
+emprunt avec ses index :
+1760 kB
