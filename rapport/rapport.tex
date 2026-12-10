@@ -112,6 +112,17 @@
     left=7pt, right=7pt, top=4pt, bottom=4pt
 }
 
+% Bloc bleu, un peu plus large que le texte (déborde de 6 mm dans chaque marge)
+\newtcolorbox{blocbleu}[1]{
+    enhanced,
+    colback=enseirbblue!6, colframe=enseirbblue,
+    boxrule=0.8pt, arc=3pt,
+    fonttitle=\bfseries, coltitle=white, colbacktitle=enseirbblue, title={#1},
+    enlarge left by=6mm, enlarge right by=6mm,
+    left=9pt, right=9pt, top=7pt, bottom=7pt,
+    before skip=10pt, after skip=10pt
+}
+
 \newtcolorbox{urlbox}[1][Accès à l'interface web]{
     enhanced, breakable,
     colback=softgreen!30, colframe=enseirbblue!80!black,
@@ -120,6 +131,17 @@
     colbacktitle=softgreen!45, title={#1},
     left=7pt, right=7pt, top=4pt, bottom=4pt
 }
+
+% ---------- Tableaux bleus (bordures complètes, fond bleu clair, en-tête bleu foncé) ----------
+\newcommand{\entete}{\leavevmode\color{white}\normalfont\bfseries}
+\newcommand{\debuttab}{\renewcommand{\arraystretch}{1.35}\setlength{\arrayrulewidth}{1pt}\arrayrulecolor{enseirbblue}}
+\newcolumntype{S}[1]{>{\columncolor{enseirbblue!12}\raggedright\arraybackslash\leavevmode\color{enseirbblue}\bfseries}p{#1}}
+\newcolumntype{V}[1]{>{\columncolor{enseirbblue!12}\raggedright\arraybackslash\leavevmode\color{enseirbblue}\ttfamily}p{#1}}
+\newcolumntype{Q}[1]{>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}X}
+\newcolumntype{Z}{>{\columncolor{enseirbblue!12}\centering\arraybackslash}X}
+\newcolumntype{K}{>{\columncolor{enseirbblue!12}\centering\arraybackslash}c}
+\newcolumntype{N}{>{\columncolor{enseirbblue!12}\raggedleft\arraybackslash}r}
 
 % ---------- Notation du schéma relationnel ----------
 \newcommand{\cle}[1]{\underline{\textbf{#1}}}  % clé primaire
@@ -207,12 +229,22 @@
 Ce projet du module SGBD porte sur la conception, l'implantation sous
 PostgreSQL et l'exploitation via une interface web PHP sans framework d'une
 base de données gérant une flotte de vélos électriques en libre-service à
-l'échelle d'une Métropole. Ce rapport présente successivement :
+l'échelle d'une Métropole.
+
+Le projet a été mené de façon \textbf{itérative} : modèle et schéma d'abord
+(début novembre), puis requêtes, index et mises à jour, enfin tests, mesures de
+performance, analyse de la concurrence et interface web (début décembre). La
+plupart des chapitres techniques se terminent donc par une partie consacrée à
+l'évolution et aux choix, qui donne pour chaque décision la version initiale, ce qui l'a remplacée et la
+raison du choix\,; le chapitre~\ref{chap:bilan} retrace les jalons.
+
+Ce rapport présente successivement :
 \textbf{(I)}~la modélisation conceptuelle et les règles de gestion,
 \textbf{(II)}~le schéma relationnel en 3\textsuperscript{e} forme normale et
 ses contraintes d'intégrité, \textbf{(III)}~l'implantation SQL (scripts,
-triggers, requêtes et tests), et \textbf{(IV)}~l'environnement d'exécution et
-l'interface web.
+triggers, requêtes et tests), \textbf{(IV)}~les transactions et la concurrence,
+\textbf{(V)}~les mesures de performance, \textbf{(VI)}~l'interface web et
+\textbf{(VII)}~le bilan de l'évolution du projet.
 
 % ===================================================================
 % CHAPITRE I : MODÉLISATION DES DONNÉES
@@ -236,10 +268,11 @@ L'analyse du domaine fait apparaître \textbf{7~entités} et
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabularx}{\textwidth}{>{\bfseries}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
-\toprule
-Entité & Rôle & Associations (cardinalités) \\
-\midrule
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.7cm}|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Entité & \entete Rôle & \entete Associations (cardinalités) \\
+\hline
 \rel{Commune} & Collectivité de la métropole (nom, code postal). & \rel{Situee} (0,n -- 1,1 \rel{Station}) ; \rel{Habite} (0,n -- 1,1 \rel{Adherent}). \\
 \rel{Station} & Point de retrait/dépôt (adresse, GPS, \attr{nb\_bornes}). & \rel{Distance} (réflexive 0,n -- 0,n, attribut \attr{distance\_km}) ; \rel{Stationne}, \rel{Depart}, \rel{Arrivee}. \\
 \rel{Modele} & Référentiel des modèles de VAE (nom, marque). & \rel{Correspond} (0,n -- 1,1 \rel{Velo}). \\
@@ -247,47 +280,15 @@ Entité & Rôle & Associations (cardinalités) \\
 \rel{Adherent} & Usager inscrit (identité, adresse, e-mail unique, téléphone, date d'adhésion). & \rel{Effectue} (0,n -- 1,1 \rel{Emprunt}) ; \rel{Habite} (1,1 -- 0,n \rel{Commune}). \\
 \rel{Emprunt} & Trajet daté reliant un adhérent, un vélo et deux stations (distance). & \rel{Depart} (1,1 -- 0,n \rel{Station}) ; \rel{Arrivee} (0,1 -- 0,n \rel{Station}) ; \rel{Effectue}, \rel{Concerne}. \\
 \rel{Intervention} & Opération de maintenance sur un vélo (date, nature, durée en heures). & \rel{Subit} (1,1 -- 0,n \rel{Velo}). \\
-\bottomrule
+\hline
 \end{tabularx}
 \caption{Entités et associations du modèle conceptuel}
 \label{tab:entites}
 \end{table}
 
 
-Pour lever les ambiguïtés du cahier des charges, nous avons fixé les règles de
-gestion suivantes (dont les transitions d'état sont résumées sur la
-figure~\ref{fig:cycle_velo}) :
-
-\begin{hypotheses}
-\small
-\begin{enumerate}[label=\textbf{RG\arabic*.}, leftmargin=*, itemsep=1pt, topsep=1pt]
-    \item \textbf{Stationnement :} un vélo \attr{disponible} est garé dans une
-          station (\attr{id\_station} non nul) ; un vélo \attr{en\_utilisation}
-          (ou en \attr{maintenance}/\attr{hors\_service}) n'occupe aucune borne
-          (\attr{id\_station} vaut \texttt{NULL}).
-    \item \textbf{Batterie minimale :} un vélo ne peut être emprunté que si sa
-          charge est d'au moins \textbf{20\,\%}.
-    \item \textbf{Unicité d'emprunt :} un vélo et un adhérent ne peuvent avoir
-          qu'un seul emprunt en cours simultanément.
-    \item \textbf{Capacité :} une station ne peut accueillir plus de vélos que
-          \attr{nb\_bornes} (dépôt, rééquilibrage ou baisse de capacité).
-    \item \textbf{Cycle d'un emprunt :} un emprunt est \emph{en cours} tant que
-          \attr{date\_heure\_arrivee} est \texttt{NULL}. Date et station
-          d'arrivée sont renseignées ensemble à la restitution ; la distance
-          (saisie ou lue par défaut dans \rel{Distance}) s'ajoute au
-          kilométrage du vélo.
-    \item \textbf{Adhésion annuelle :} valable \textbf{un an} (jour
-          anniversaire inclus) ; le renouvellement remet \attr{date\_adhesion}
-          à la date du jour. Un adhérent expiré ne peut plus emprunter.
-    \item \textbf{Factorisation \& symétrie :} \rel{Modele} et \rel{Commune}
-          évitent toute redondance ; \rel{Distance} ne stocke chaque paire
-          qu'une fois ($\attr{station\_a} < \attr{station\_b}$).
-    \item \textbf{Historique \& atelier :} un adhérent ayant déjà emprunté
-          est anonymisé au lieu d'être supprimé, et un vélo ayant un historique
-          passe \attr{hors\_service} ; un vélo en \attr{maintenance} ou
-          \attr{hors\_service} peut être remis en service (avec recharge à 100\,\% dans l'interface web).
-\end{enumerate}
-\end{hypotheses}
+La figure~\ref{fig:cycle_velo} résume les états d'un vélo, la contrainte de
+stationnement associée à chacun et les transitions métier :
 
 \begin{figure}[H]
 \centering
@@ -306,7 +307,7 @@ figure~\ref{fig:cycle_velo}) :
 
     % disponible <-> en_utilisation
     \draw[tr] ([yshift=2.2mm]disp.east) to[bend left=10]
-        node[lbl, above=2pt] {\textbf{\texttt{emprunter()}}\\batterie $\ge 20\,\%$, adhésion $< 1$ an, 1 actif max}
+        node[lbl, above=2pt] {\textbf{\texttt{emprunter()}}\\batterie $\ge$ min., adhésion valide, 1 actif max}
         ([yshift=2.2mm]util.west);
     \draw[tr] ([yshift=-2.2mm]util.west) to[bend left=8]
         node[lbl, below=1pt] {\textbf{\texttt{restituer()}} (station libre, $+\,$km)}
@@ -332,15 +333,16 @@ figure~\ref{fig:cycle_velo}) :
         (hs.north west);
 \end{tikzpicture}%
 }
-\caption{Cycle de vie d'un vélo : états, contrainte de stationnement et transitions métier (RG1--RG8)}
+\caption{Cycle de vie d'un vélo : états, contrainte de stationnement et transitions métier}
 \label{fig:cycle_velo}
 \end{figure}
 
 % -------------------------------------------------------------------
 \section{Modèle entité-association et évolution vers le schéma final}
 
-La figure~\ref{fig:mcd} reproduit le premier modèle conceptuel des données
-(MCD) soumis en octobre. Le choix structurant consiste à
+La figure~\ref{fig:mcd} reproduit le modèle conceptuel des données (MCD)
+soumis en octobre, auquel un seul attribut a été ajouté depuis : la date de
+résiliation de l'adhérent (\attr{date\_resiliation}). Le choix structurant consiste à
 modéliser \rel{Emprunt} comme une \textbf{entité} (identifiée par
 \attr{id\_emprunt}) plutôt qu'une association entre \rel{Adherent} et
 \rel{Velo}, car un même adhérent peut emprunter plusieurs fois le même vélo à
@@ -348,8 +350,8 @@ des dates distinctes et chaque trajet implique deux stations.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.96\linewidth, trim=51bp 21bp 67bp 60bp, clip]{MCD_flotte_velos.drawio.pdf}
-    \caption{Premier modèle conceptuel des données (MCD) soumis}
+    \includegraphics[width=0.96\linewidth, trim=51bp 21bp 67bp 60bp, clip]{"MCD_flotte_velos_final (1).pdf"}
+    \caption{Modèle conceptuel des données (MCD) : version d'octobre, complétée par la date de résiliation de l'adhérent}
     \label{fig:mcd}
 \end{figure}
 
@@ -370,7 +372,7 @@ du passage au schéma final :
           \attr{disponible} soit sans station ou qu'un vélo
           \attr{en\_utilisation} reste garé.
     \item \textbf{Règles dynamiques en base :} traduction des règles de
-          disponibilité (RG2--RG6) par deux index uniques partiels et cinq
+          disponibilité par deux index uniques partiels et cinq
           déclencheurs PL/pgSQL.
 \end{enumerate}
 
@@ -378,38 +380,105 @@ du passage au schéma final :
 \section{Liste des opérations prévues sur la base}
 
 Les opérations prévues couvrent l'ensemble des versions nominale et avancée du
-sujet ainsi que quelques ajouts utiles à l'exploitation :
+sujet ainsi que quelques ajouts utiles à l'exploitation (figure~\ref{fig:operations}) :
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    boite/.style={draw=black!60, rounded corners=3pt, text width=0.26\textwidth, inner sep=5pt,
+                  align=left, font=\scriptsize, anchor=north},
+    titre/.style={draw=black!60, rounded corners=3pt, font=\small\bfseries, align=center,
+                  text width=0.26\textwidth, inner sep=4pt, anchor=south},
+    cle/.style={draw=black!60, rounded corners=3pt, fill=softgray, font=\footnotesize\bfseries,
+                align=center, inner sep=5pt},
+    fl/.style={-{Stealth[length=2mm]}, thick, black!60}
+]
+    % ----- colonne 1 : consultations
+    \node[titre, fill=softgreen] (t1) at (-5.0, 0) {Consultations\\[-1pt]\scriptsize C1--C12};
+    \node[boite, fill=softgreen!35] (b1) at (-5.0, -0.1) {%
+        \textbf{C1} stations d'une commune : capacité, vélos présents, places libres\par
+        \textbf{C2} vélos disponibles d'une station, par batterie décroissante\par
+        \textbf{C3} stations avec au moins 2 vélos disponibles à plus de 50\,\%\par
+        \textbf{C4} vélos en cours d'utilisation\par
+        \textbf{C5} historique des emprunts d'un adhérent\par
+        \textbf{C6} adhérents ayant emprunté 2 vélos différents le même jour\par
+        \textbf{C7} vélos jamais empruntés\par
+        \textbf{C8} vélos en maintenance et leur dernière intervention\par
+        \textbf{C9--C12} \emph{ajouts :} validité d'adhésion, vélos empruntables, durée des trajets, distance entre deux stations};
+
+    % ----- colonne 2 : statistiques
+    \node[titre, fill=softblue] (t2) at (0, 0) {Statistiques\\[-1pt]\scriptsize S1--S6};
+    \node[boite, fill=softblue!35] (b2) at (0, -0.1) {%
+        \textbf{S1} utilisation des vélos sur 30~jours (emprunts, adhérents distincts)\par
+        \textbf{S2} distance totale et moyenne par vélo, pour une semaine donnée\par
+        \textbf{S3} vélos fortement utilisés ($\ge 10$ trajets sur 30~jours)\par
+        \textbf{S4} fréquentation des stations sur un mois donné (départs et arrivées)\par
+        \textbf{S5} maintenance sur l'année écoulée (nombre et durée cumulée)\par
+        \textbf{S6} top~3 des stations par commune (départs sur 30~jours)};
+
+    % ----- colonne 3 : mises à jour
+    \node[titre, fill=softorange] (t3) at (5.0, 0) {Mises à jour\\[-1pt]\scriptsize M1--M19};
+    \node[boite, fill=softorange!35] (b3) at (5.0, -0.1) {%
+        \textbf{Emprunts :} emprunter, restituer\par
+        \textbf{Maintenance :} mettre en maintenance, terminer une maintenance, mettre hors service, remettre en service\par
+        \textbf{Réseau :} rééquilibrer $n$ vélos entre stations ; ajouter une commune ; ajouter une station, modifier sa capacité, la supprimer\par
+        \textbf{Vélos :} ajouter, modifier la batterie, supprimer\par
+        \textbf{Adhérents :} ajouter, modifier, renouveler, résilier, supprimer};
+
+    % ----- base
+    \node[cle, fill=enseirbblue!15, minimum width=0.92\textwidth] (bd) at (0, -8.0)
+        {Base PostgreSQL : opérations écrites comme des fonctions SQL paramétrées\\[-1pt]
+         \scriptsize (paramètres : commune, station, adhérent, date, mois\,\ldots)};
+
+    \draw[fl] (b1.south) -- (b1.south |- bd.north);
+    \draw[fl] (b2.south) -- (b2.south |- bd.north);
+    \draw[fl] (b3.south) -- (b3.south |- bd.north);
+\end{tikzpicture}
+\caption{Opérations prévues sur la base : consultations, statistiques et mises à jour}
+\label{fig:operations}
+\end{figure}
+
+
+% -------------------------------------------------------------------
+\section{Évolution du modèle}
+\label{sec:evolution_modele}
+
+Le tableau~\ref{tab:evolution_modele} résume les décisions de modélisation et les
+hypothèses du chapitre, avec ce qui existait avant et la raison du choix. Le
+schéma relationnel et ses contraintes sont décrits au
+chapitre~\ref{chap:relationnel}.
 
 \begin{table}[H]
 \centering
-\footnotesize
-\begin{tabularx}{\textwidth}{>{\bfseries}l >{\raggedright\arraybackslash}X l}
-\toprule
-Code & Opérations de consultation et de statistique & Paramètre \\
-\midrule
-C1 & Stations d'une commune : capacité, vélos présents, places libres & Commune \\
-C2 & Vélos disponibles dans une station, par batterie décroissante & Station \\
-C3 & Stations disposant d'au moins 2 vélos disponibles à plus de 50\,\% & --- \\
-C4 & Vélos en cours d'utilisation (station et heure de départ) & --- \\
-C5 & Historique des emprunts d'un adhérent (stations, dates, distance) & Adhérent \\
-C6 & Adhérents ayant emprunté au moins 2 vélos différents le même jour & --- \\
-C7 & Vélos n'ayant jamais été empruntés & --- \\
-C8 & Vélos en maintenance avec les informations de leur dernière intervention & --- \\
-C9--C12 & \emph{Ajouts :} validité d'adhésion (1~an), vélos empruntables ($\ge 20\,\%$) récents d'abord, durée des trajets terminés, distance entre deux stations & Adh. / Stations \\
-\midrule
-S1 & Utilisation des vélos sur 30~jours (emprunts et adhérents distincts) & --- \\
-S2 & Distance totale et moyenne par vélo au cours d'une semaine donnée & Date \\
-S3 & Vélos fortement utilisés ($\ge 10$ trajets sur 30~jours), ordre décroissant & --- \\
-S4 & Fréquentation des stations sur un mois donné (départs et arrivées) & Mois \\
-S5 & Maintenance sur l'année écoulée (nb d'interventions et durée cumulée) & --- \\
-S6 & Top~3 des stations par commune (départs sur 30~jours) & --- \\
-\midrule
-M1--M18 & \emph{Mises à jour :} emprunter, restituer, mettre en maintenance, terminer une maintenance, rééquilibrer $n$ vélos entre stations, mettre hors service / remettre en service ; ajouter une commune ; ajouter / modifier la capacité / supprimer une station ; ajouter / modifier la batterie / supprimer un vélo ; ajouter / modifier / renouveler / supprimer un adhérent & Paramétrées \\
-\bottomrule
+\small
+\renewcommand{\arraystretch}{1.4}
+\setlength{\arrayrulewidth}{1pt}
+\arrayrulecolor{enseirbblue}
+\newcommand{\entetetab}[1]{\leavevmode\color{white}\bfseries #1}
+\begin{tabularx}{\textwidth}{|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash\leavevmode\color{enseirbblue}\bfseries}p{2.3cm}|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}X|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}X|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{enseirbblue}
+\entetetab{Sujet} & \entetetab{Avant} & \entetetab{Après} & \entetetab{Pourquoi} \\
+\hline
+\rel{Emprunt} & Association entre \rel{Adherent} et \rel{Velo} & Entité identifiée par \attr{id\_emprunt}, reliée à deux stations (départ, arrivée) & Un adhérent peut emprunter plusieurs fois le même vélo à des dates différentes ; chaque trajet implique deux stations. \\
+\hline
+\rel{Modele} & Marque et nom du modèle portés par chaque vélo & Entité \rel{Modele} séparée, référencée par \rel{Velo} & Évite de répéter nom et marque pour chaque exemplaire. \\
+\hline
+\rel{Distance} & Une ligne par paire ordonnée (A,B) et (B,A) & Association réflexive sur \rel{Station}, une ligne par paire & Une distance est symétrique : \attr{station\_a < station\_b} suffit. \\
+\hline
+Adhésion & Une seule date d'adhésion, sans fin explicite & \attr{date\_adhesion} (un an, renouvelable) et \attr{date\_resiliation} & Pas d'historique d'adhésions demandé (hypothèse déclarée) ; la résiliation met fin à l'adhésion sans effacer l'adhérent. \\
+\hline
+Batterie & Seuil minimal de 20\,\% seulement & Seuil de 20\,\% et consommation de 2\,\% par km à la restitution & 20\,\% représentent 10~km d'autonomie, plus que le plus long trajet du jeu de données ; sans consommation, la batterie ne baisserait jamais. \\
+\hline
 \end{tabularx}
-\caption{Synthèse des opérations prévues (consultations, statistiques, mises à jour)}
-\label{tab:operations}
+\arrayrulecolor{black}
+\setlength{\arrayrulewidth}{0.4pt}
+\caption{Évolution des choix de modélisation}
+\label{tab:evolution_modele}
 \end{table}
+
+Ces hypothèses sont ensuite écrites une seule fois dans la base
+(\attr{batterie\_min()} et \attr{adhesion\_valide()}, chapitre~\ref{chap:implantation}).
 
 % ===================================================================
 % CHAPITRE II : SCHÉMA RELATIONNEL
@@ -424,35 +493,8 @@ primaire, chaque association \og 1,1 -- 0,n \fg{} ou \og 0,1 -- 0,n \fg{}
 se traduit par une clé étrangère côté cardinalité maximale~1 (pouvant être
 \texttt{NULL} si la cardinalité minimale vaut~0), et l'association réflexive
 \rel{Distance} devient une relation de clé composite. On obtient les huit
-relations suivantes (clé primaire \cle{soulignée}, clé étrangère précédée de
-\texttt{\#}) :
-
-\begin{tcolorbox}[enhanced, breakable, colback=backcolour, colframe=black!25, boxrule=0.5pt,
-                  arc=2pt, left=7pt, right=7pt, top=5pt, bottom=5pt]
-\footnotesize
-\setlength{\parskip}{3pt}
-\rel{Commune}(\cle{id\_commune}, nom\_commune, code\_postal)
-
-\rel{Station}(\cle{id\_station}, nom\_station, adresse\_station, latitude,
-longitude, nb\_bornes, \etr{id\_commune})
-
-\rel{Distance}(\cle{\#station\_a, \#station\_b}, distance\_km)
-
-\rel{Modele}(\cle{id\_modele}, nom\_modele, marque)
-
-\rel{Velo}(\cle{reference}, date\_mise\_service, kilometrage, etat,
-niveau\_batterie, \etr{id\_modele}, \etr{id\_station})
-
-\rel{Adherent}(\cle{id\_adherent}, nom, prenom, adresse, email, telephone,
-date\_adhesion, \etr{id\_commune})
-
-\rel{Emprunt}(\cle{id\_emprunt}, date\_heure\_depart, date\_heure\_arrivee,
-distance\_parcourue, \etr{id\_adherent}, \etr{reference},
-\etr{id\_station\_depart}, \etr{id\_station\_arrivee})
-
-\rel{Intervention}(\cle{id\_intervention}, date\_intervention, nature,
-duree\_heures, \etr{reference})
-\end{tcolorbox}
+relations de la figure~\ref{fig:relationnel} (clé primaire \cle{soulignée}, clé
+étrangère précédée de \texttt{\#}).
 
 % Une relation du diagramme : #1 nœud, #2 couleur, #3 titre, #4 attributs, #5 position
 \newcommand{\tabrel}[5]{%
@@ -480,7 +522,7 @@ duree\_heures, \etr{reference})
         nature\\ duree\_heures\\ \fkd{reference}}{6.0,0}
 
     \tabrel{adh}{softred}{ADHERENT}{\pkd{id\_adherent}\\ nom\\ prenom\\ adresse\\ email\\
-        telephone\\ date\_adhesion\\ \fkd{id\_commune}}{-6.0,-4.7}
+        telephone\\ date\_adhesion\\ date\_resiliation\\ \fkd{id\_commune}}{-6.0,-4.7}
     \tabrel{emp}{softblue}{EMPRUNT}{\pkd{id\_emprunt}\\ date\_heure\_depart\\ date\_heure\_arrivee\\
         distance\_parcourue\\ \fkd{id\_adherent}\\ \fkd{reference}\\ \fkd{id\_station\_depart}\\
         \fkd{id\_station\_arrivee}}{0,-4.7}
@@ -521,7 +563,7 @@ duree\_heures, \etr{reference})
     \item \rel{Velo} : \attr{reference} $\df$ \attr{date\_mise\_service}, \attr{kilometrage},
           \attr{etat}, \attr{niveau\_batterie}, \attr{id\_modele}, \attr{id\_station}.
     \item \rel{Adherent} : \attr{id\_adherent} $\df$ \attr{nom}, \attr{prenom}, \attr{adresse},
-          \attr{email}, \attr{telephone}, \attr{date\_adhesion}, \attr{id\_commune}, ainsi que
+          \attr{email}, \attr{telephone}, \attr{date\_adhesion}, \attr{date\_resiliation}, \attr{id\_commune}, ainsi que
           la clé candidate secondaire \attr{email} $\df$ \attr{id\_adherent}, \attr{nom}, \dots
     \item \rel{Emprunt} : \attr{id\_emprunt} $\df$ \attr{date\_heure\_depart},
           \attr{date\_heure\_arrivee}, \attr{distance\_parcourue},
@@ -557,27 +599,41 @@ L'intégrité est assurée en base à cinq niveaux complémentaires :
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabularx}{\textwidth}{>{\bfseries}l l >{\raggedright\arraybackslash}X}
-\toprule
-Niveau & Objet & Contrainte implantée \\
-\midrule
-Domaine \& & \rel{Station} & \attr{nb\_bornes > 0}, \attr{latitude} $\in [-90, 90]$, \attr{longitude} $\in [-180, 180]$. \\
-unicité & \rel{Distance} & \attr{station\_a < station\_b}, \attr{distance\_km > 0}. \\
- & \rel{Velo} & \attr{etat} $\in$ \{\attr{'disponible'}, \attr{'en\_utilisation'}, \attr{'maintenance'}, \attr{'hors\_service'}\}, \attr{niveau\_batterie} $\in [0, 100]$, \attr{kilometrage} $\ge 0$. \\
- & \rel{Adherent} & \attr{email} unique (\attr{uq\_adherent\_email}), \attr{date\_adhesion} non nulle (défaut : \texttt{CURRENT\_DATE}). \\
- & \rel{Emprunt}, \rel{Interv.} & \attr{date\_heure\_depart} non nulle, \attr{distance\_parcourue} $\ge 0$, \attr{duree\_heures > 0}. \\
-\midrule
+\renewcommand{\arraystretch}{1.35}
+\setlength{\arrayrulewidth}{1pt}
+\arrayrulecolor{enseirbblue}
+\begin{tabularx}{\textwidth}{|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash\leavevmode\color{enseirbblue}\bfseries}p{2.3cm}|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}p{2.7cm}|>{\columncolor{enseirbblue!12}\raggedright\arraybackslash}X|}
+\hline
+\rowcolor{enseirbblue}
+\leavevmode\color{white}\bfseries Niveau & \leavevmode\color{white}\bfseries Objet & \leavevmode\color{white}\bfseries Contrainte implantée \\
+\hline
+Domaine et unicité & \rel{Station} & \attr{nb\_bornes > 0}, \attr{latitude} $\in [-90, 90]$, \attr{longitude} $\in [-180, 180]$. \\
+\hline
+Domaine et unicité & \rel{Distance} & \attr{station\_a < station\_b}, \attr{distance\_km > 0}. \\
+\hline
+Domaine et unicité & \rel{Velo} & \attr{etat} $\in$ \{\attr{'disponible'}, \attr{'en\_utilisation'}, \attr{'maintenance'}, \attr{'hors\_service'}\}, \attr{niveau\_batterie} $\in [0, 100]$, \attr{kilometrage} $\ge 0$. \\
+\hline
+Domaine et unicité & \rel{Adherent} & \attr{email} unique (\attr{uq\_adherent\_email}), \attr{date\_adhesion} non nulle (défaut : \texttt{CURRENT\_DATE}), \attr{ck\_adherent\_resiliation} (\attr{date\_resiliation} nulle ou postérieure à \attr{date\_adhesion}). \\
+\hline
+Domaine et unicité & \rel{Emprunt}, \rel{Interv.} & \attr{date\_heure\_depart} non nulle, \attr{distance\_parcourue} $\ge 0$, \attr{duree\_heures > 0}. \\
+\hline
 Intra-tuple & \rel{Velo} & \attr{ck\_velo\_utilisation\_station} (\attr{en\_utilisation} $\Rightarrow$ \attr{id\_station IS NULL}) ; \attr{ck\_velo\_disponible\_station} (\attr{disponible} $\Rightarrow$ \attr{id\_station IS NOT NULL}). \\
- & \rel{Emprunt} & \attr{ck\_emprunt\_dates} (\attr{date\_heure\_arrivee >= date\_heure\_depart}) ; \attr{ck\_emprunt\_arrivee} (date et station d'arrivée nulles ou renseignées ensemble). \\
-\midrule
-Référentielle & 11 FK & Aucun \texttt{ON DELETE CASCADE} : protège l'historique des emprunts et interventions. \\
-\midrule
+\hline
+Intra-tuple & \rel{Emprunt} & \attr{ck\_emprunt\_dates} (\attr{date\_heure\_arrivee >= date\_heure\_depart}) ; \attr{ck\_emprunt\_arrivee} (date et station d'arrivée nulles ou renseignées ensemble). \\
+\hline
+Référentielle & 11 clés étrangères & Aucun \texttt{ON DELETE CASCADE} : protège l'historique des emprunts et interventions. \\
+\hline
 Index partiels & \rel{Emprunt} & \attr{uq\_emprunt\_velo\_en\_cours} et \attr{uq\_emprunt\_adherent\_en\_cours} (\texttt{WHERE date\_heure\_arrivee IS NULL}) : au plus un emprunt actif par vélo et par adhérent. \\
-\midrule
+\hline
 Triggers & \rel{Velo}, \rel{Station} & \attr{trg\_velo\_capacite} et \attr{trg\_station\_bornes} : respect strict de \attr{nb\_bornes} (verrou \texttt{FOR UPDATE}). \\
-PL/pgSQL & \rel{Emprunt} $\leftrightarrow$ \rel{Velo} & \attr{trg\_emprunt\_depart} (disponibilité, batterie $\ge 20\,\%$, présence en station, adhésion $< 1$~an), \attr{trg\_emprunt\_apres\_depart} et \attr{trg\_emprunt\_arrivee} (maj auto de \attr{etat}, \attr{id\_station} et \attr{kilometrage}). \\
-\bottomrule
+\hline
+Triggers PL/pgSQL & \rel{Emprunt} $\leftrightarrow$ \rel{Velo} & \attr{trg\_emprunt\_depart} (disponibilité, batterie $\ge$ \attr{batterie\_min()}, présence en station, adhésion valide au sens de \attr{adhesion\_valide()} : moins d'un an et non résiliée), \attr{trg\_emprunt\_apres\_depart} et \attr{trg\_emprunt\_arrivee} (maj auto de \attr{etat}, \attr{id\_station}, \attr{kilometrage} et de la batterie, $-2\,\%$ par km). \\
+\hline
+Fonctions SQL & \rel{Velo}, \rel{Adherent} & \attr{batterie\_min()} et \attr{adhesion\_valide(id, date)} : seule définition des deux règles, partagée par le trigger d'emprunt, les consultations et le site. \\
+\hline
 \end{tabularx}
+\arrayrulecolor{black}
+\setlength{\arrayrulewidth}{0.4pt}
 \caption{Synthèse des contraintes d'intégrité implantées sous PostgreSQL}
 \label{tab:contraintes}
 \end{table}
@@ -587,6 +643,8 @@ garantir chaque règle : un \texttt{CHECK} lorsque la règle ne porte que sur un
 ligne, un index unique partiel lorsque l'unicité ne concerne que les emprunts en
 cours, et un trigger lorsqu'il faut lire d'autres lignes ou d'autres tables (par
 exemple, compter les vélos déjà présents dans une station).
+
+
 
 % ===================================================================
 % CHAPITRE III : IMPLANTATION SOUS POSTGRESQL
@@ -605,34 +663,52 @@ Dans \texttt{create.sql}, les tables sont créées dans l'ordre des dépendances
 référentielles (\rel{Commune}, \rel{Modele} en tête ; \rel{Emprunt},
 \rel{Intervention} en fin) et supprimées dans l'ordre inverse dans
 \texttt{drop.sql}. Les règles de disponibilité dynamiques sont garanties
-directement en base par deux \textbf{index uniques partiels}
-(\attr{uq\_emprunt\_velo\_en\_cours} et
-\attr{uq\_emprunt\_adherent\_en\_cours}, portant sur
-\attr{date\_heure\_arrivee IS NULL}) ainsi que par cinq \textbf{déclencheurs
-PL/pgSQL} : \attr{trg\_velo\_capacite} verrouille la station cible
-(\texttt{FOR UPDATE}) pour empêcher tout dépassement de \attr{nb\_bornes}, et
-\attr{trg\_emprunt\_depart} verrouille le vélo au départ d'un nouvel emprunt en
-cours afin de vérifier sa disponibilité, une batterie $\ge 20\,\%$, sa présence
-en station de départ et la validité de l'adhésion (moins d'un an).
+directement en base par deux \textbf{index uniques partiels} et cinq
+\textbf{déclencheurs PL/pgSQL}, présentés ci-dessous puis résumés par la
+figure~\ref{fig:flux_triggers}.
 
-Deux autres triggers synchronisent automatiquement \rel{Velo} :
-\attr{trg\_emprunt\_apres\_depart} (\texttt{AFTER INSERT}) passe le vélo en
-\attr{'en\_utilisation'} avec \attr{id\_station = NULL}, et
-\attr{trg\_emprunt\_arrivee} (\texttt{AFTER UPDATE OF date\_heure\_arrivee})
-le replace en \attr{'disponible'} dans la station d'arrivée (déclenchant ainsi
-\attr{trg\_velo\_capacite}) tout en ajoutant \attr{distance\_parcourue} à son
-\attr{kilometrage}. Enfin, \attr{trg\_station\_bornes} empêche de diminuer
-\attr{nb\_bornes} sous le nombre de vélos présents (figure~\ref{fig:flux_triggers}).
+\begin{blocbleu}{Index uniques partiels}
+\attr{uq\_emprunt\_velo\_en\_cours} et \attr{uq\_emprunt\_adherent\_en\_cours},
+portant sur \attr{date\_heure\_arrivee IS NULL} : un vélo et un adhérent ne
+peuvent avoir qu'un seul emprunt en cours.
+\end{blocbleu}
 
+\begin{blocbleu}{Triggers de contrôle (avant l'écriture)}
+\begin{itemize}[itemsep=3pt, topsep=1pt, leftmargin=1.2em]
+    \item \attr{trg\_velo\_capacite} verrouille la station cible
+          (\texttt{FOR UPDATE}) pour empêcher tout dépassement de
+          \attr{nb\_bornes}.
+    \item \attr{trg\_emprunt\_depart} verrouille le vélo au départ d'un nouvel
+          emprunt en cours et vérifie sa disponibilité, une batterie
+          $\ge 20\,\%$ (\attr{batterie\_min}), sa présence en station de départ
+          et la validité de l'adhésion (\attr{adhesion\_valide} : moins d'un an
+          et non résiliée).
+    \item \attr{trg\_station\_bornes} empêche de diminuer \attr{nb\_bornes} sous
+          le nombre de vélos présents.
+\end{itemize}
+\end{blocbleu}
+
+\begin{blocbleu}{Triggers de synchronisation (après l'écriture)}
+\begin{itemize}[itemsep=3pt, topsep=1pt, leftmargin=1.2em]
+    \item \attr{trg\_emprunt\_apres\_depart} (\texttt{AFTER INSERT}) passe le
+          vélo en \attr{'en\_utilisation'} avec \attr{id\_station = NULL}.
+    \item \attr{trg\_emprunt\_arrivee} (\texttt{AFTER UPDATE OF
+          date\_heure\_arrivee}) le replace en \attr{'disponible'} dans la
+          station d'arrivée (déclenchant ainsi \attr{trg\_velo\_capacite}) tout en
+          ajoutant \attr{distance\_parcourue} à son \attr{kilometrage}.
+\end{itemize}
+\end{blocbleu}
+
+\vspace{4pt}
 \begin{figure}[H]
 \centering
-\resizebox{0.98\textwidth}{!}{%
+\makebox[\textwidth][c]{\resizebox{1.08\textwidth}{!}{%
 \begin{tikzpicture}[
-    etape/.style={draw=black!80, fill=white, rounded corners=4pt, thick,
+    etape/.style={draw=enseirbblue, fill=enseirbblue!8, rounded corners=4pt, thick,
                   text width=2.85cm, minimum height=1.15cm, align=center, font=\scriptsize, inner sep=3pt},
-    etapegris/.style={etape, fill=black!6},
-    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!85},
-    tag/.style={font=\scriptsize\bfseries, text=black, anchor=west}
+    etapegris/.style={etape, fill=enseirbblue!30},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, draw=enseirbblue},
+    tag/.style={font=\scriptsize\bfseries, text=enseirbblue, anchor=west}
 ]
     % Ligne 1 : Emprunt
     \node[tag] at (-1.55, 1.05) {1. Départ (\texttt{emprunter()})};
@@ -658,14 +734,14 @@ le replace en \attr{'disponible'} dans la station d'arrivée (déclenchant ainsi
     \draw[arr] (r1) -- (r2);
     \draw[arr] (r2) -- (r3);
     \draw[arr] (r3) -- (r4);
-    \draw[arr, dashed] (r3.north) to[bend left=18] node[above, font=\tiny, text=black] {\texttt{v\_nb >= v\_bornes}} (r5.north);
+    \draw[arr, dashed] (r3.north) to[bend left=18] node[above, font=\tiny, text=enseirbblue] {\texttt{v\_nb >= v\_bornes}} (r5.north);
 
     % Note bas : trg_station_bornes
-    \node[draw=black!50, fill=black!4, rounded corners=3pt, font=\scriptsize,
+    \node[draw=enseirbblue, fill=enseirbblue!15, rounded corners=3pt, font=\scriptsize,
           text width=17.4cm, align=center, inner sep=4pt] at (7.3, -4.05)
         {\textbf{Contrôle complémentaire (\texttt{trg\_station\_bornes})} : tout \texttt{UPDATE nb\_bornes ON station} est refusé si la nouvelle capacité est inférieure au nombre de vélos déjà présents.};
 \end{tikzpicture}%
-}
+}}
 \caption{Enchaînement des triggers PostgreSQL et des index partiels lors d'un emprunt et d'une restitution}
 \label{fig:flux_triggers}
 \end{figure}
@@ -674,12 +750,17 @@ le replace en \attr{'disponible'} dans la station d'arrivée (déclenchant ainsi
 
 Pour éviter les saisies inutiles tout en testant chaque requête et chaque cas
 limite, \texttt{sql/insert.sql} peuple la base avec des données cohérentes
-inspirées de Bordeaux Métropole : \textbf{14~communes}, \textbf{40~stations}
-(666~bornes), \textbf{368~distances}, \textbf{6~modèles}, \textbf{86~vélos}
-(69~disponibles, 8~en utilisation, 7~en maintenance, 2~hors service),
-\textbf{58~adhérents}, \textbf{426~emprunts} (418~terminés, 8~en cours) et
-\textbf{69~interventions}. Plusieurs situations limites sont incluses :
-\begin{itemize}[itemsep=1pt, topsep=2pt]
+inspirées de Bordeaux Métropole.
+
+\begin{blocbleu}{Volumes du jeu de données}
+\textbf{14~communes}, \textbf{40~stations} (666~bornes), \textbf{368~distances},
+\textbf{6~modèles}, \textbf{86~vélos} (69~disponibles, 8~en utilisation,
+7~en maintenance, 2~hors service), \textbf{58~adhérents},
+\textbf{426~emprunts} (418~terminés, 8~en cours) et \textbf{69~interventions}.
+\end{blocbleu}
+
+\begin{blocbleu}{Situations limites incluses}
+\begin{itemize}[itemsep=3pt, topsep=1pt, leftmargin=1.2em]
     \item dates relatives à \texttt{CURRENT\_DATE} (fenêtres de 7~j, 30~j et
           1~an toujours valides) complétées par des trajets datés en mars,
           avril, juin et septembre~2026 pour la fréquentation mensuelle ;
@@ -695,6 +776,7 @@ inspirées de Bordeaux Métropole : \textbf{14~communes}, \textbf{40~stations}
           des ex æquo, et 8~adhérents ayant
           emprunté $\ge 2$ vélos différents le même jour.
 \end{itemize}
+\end{blocbleu}
 
 % -------------------------------------------------------------------
 \section{Implémentation des opérations et tests}
@@ -720,13 +802,16 @@ inspirées de Bordeaux Métropole : \textbf{14~communes}, \textbf{40~stations}
           \attr{classement\_stations} (\texttt{RANK() OVER (PARTITION BY ...)},
           qui conserve les ex æquo : une commune peut donc afficher plus de
           trois stations).
-    \item \textbf{Mises à jour (\texttt{update.sql}) :} 18~fonctions
+    \item \textbf{Mises à jour (\texttt{update.sql}) :} 19~fonctions
           paramétrées, dont \attr{emprunter}, \attr{restituer} (distance fournie
           par \attr{distance\_entre} si elle n'est pas saisie),
           \attr{mettre\_en\_maintenance}, \attr{deplacer\_velos} (CTE +
           \texttt{FOR UPDATE}), ainsi que les ajouts, modifications et
           suppressions. Les suppressions préservent l'historique :
-          \attr{supprimer\_adherent} anonymise un adhérent ayant déjà emprunté,
+          \attr{resilier\_adhesion} met fin à une adhésion sans rien effacer
+          (refusée s'il y a un emprunt en cours ou si elle est déjà résiliée),
+          \attr{supprimer\_adherent} anonymise un adhérent ayant déjà emprunté
+          (et le marque résilié),
           \attr{supprimer\_velo} passe \attr{hors\_service} un vélo ayant un
           historique, et \attr{supprimer\_station} refuse une station encore
           occupée ou présente dans un emprunt.
@@ -734,7 +819,7 @@ inspirées de Bordeaux Métropole : \textbf{14~communes}, \textbf{40~stations}
 
 \subsection{Validation automatisée des règles métier (\texorpdfstring{\texttt{demo.sql}}{demo.sql})}
 
-Le script \texttt{sql/demo.sql} exécute \textbf{39~scénarios}, suivis d'un aperçu
+Le script \texttt{sql/demo.sql} exécute \textbf{40~scénarios}, suivis d'un aperçu
 des consultations et statistiques (suite~H). Ceux qui modifient des données sont
 isolés dans une transaction annulée (\texttt{BEGIN; ... ROLLBACK;}), ce qui permet
 de valider les triggers et les principales contraintes sans modifier la base :
@@ -742,40 +827,323 @@ de valider les triggers et les principales contraintes sans modifier la base :
 \begin{table}[H]
 \centering
 \footnotesize
-\begin{tabularx}{\textwidth}{>{\bfseries}l c >{\raggedright\arraybackslash}X}
-\toprule
-Suite & Cas & Vérifications effectuées (toutes conformes à l'attendu) \\
-\midrule
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.7cm}|K|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Suite & \entete Cas & \entete Vérifications effectuées (toutes conformes à l'attendu) \\
+\hline
 A. Départ & A1--A10 & Emprunt valide (bascule auto \attr{en\_utilisation}), refus doublon vélo / adhérent, vélo HS / maintenance, batterie 19\,\%, station erronée, adhésion expirée ; acceptation à 20\,\% et après renouvellement. \\
-B. Restitution & B1--B2 & Restitution valide (distance 1,80\,km lue dans \rel{Distance}, km $480 \to 481{,}8$), refus en station~19 pleine. \\
+B. Restitution & B1--B2 & Restitution valide (distance 1,80\,km lue dans \rel{Distance}, km $480 \to 481{,}8$, batterie $65 \to 61\,\%$), refus en station~19 pleine. \\
 C. Capacité & C1--C5 & Refus d'insertion / déplacement vers station pleine, refus de baisse de \attr{nb\_bornes}, refus vélo disponible sans station, rééquilibrage valide (station~9 $\to$ 11). \\
 D. Maintenance & D1--D4 & Refus sur vélo en circulation, cycle complet mise en maintenance + remise en service, refus si non en maintenance ou station pleine. \\
-E. Adhésion & E1 & Renouvellement de l'adhérent~27 (\attr{valide} passe de \texttt{f} à \texttt{t}). \\
+E. Adhésion & E1--E2 & Renouvellement de l'adhérent~27 (\attr{valide} passe de \texttt{f} à \texttt{t}) ; résiliation de l'adhérent~1, emprunt refusé (« a été résiliée »), seconde résiliation refusée, puis réactivation par renouvellement. \\
 F. Distances & F1--F4 & Lecture symétrique dans \rel{Distance}, estimation GPS si la paire est absente, \texttt{NULL} pour une station inconnue, restitution avec distance estimée. \\
 G. Gestion & G1--G13 & Ajouts, modifications et suppressions : anonymisation d'un adhérent avec historique, retrait d'un vélo, refus si commune inconnue, emprunt en cours, station occupée ou batterie à 120\,\%. \\
-\bottomrule
+\hline
 \end{tabularx}
-\caption{Synthèse des 39 scénarios de test de \texttt{sql/demo.sql}}
+\caption{Synthèse des 40 scénarios de test de \texttt{sql/demo.sql}}
 \label{tab:demo}
 \end{table}
+\begin{blocbleu}{Résultat de \texttt{demo.sql}}
+\centering\large\textbf{40 scénarios sur 40 réussis}
+\end{blocbleu}
 
-\subsection{Atomicité et accès concurrents}
+\textbf{Exemples de sorties de \texttt{demo.sql} :}
 
-\textbf{Atomicité.} Un trigger s'exécute dans la transaction de l'instruction qui
-le déclenche. Si la station d'arrivée est pleine, l'exception levée par
-\attr{trg\_velo\_capacite} annule toute la restitution : l'emprunt reste en cours
-et le kilométrage du vélo ne change pas (scénario~B2).
-
-\textbf{Concurrence.} Supposons que deux adhérents rendent un vélo au même moment
-dans une station où il reste une seule borne. Sans verrou, les deux transactions
-compteraient une place libre et la capacité serait dépassée. Avec
-\texttt{SELECT ... FOR UPDATE} sur la station, la seconde attend la fin de la
-première, recompte les vélos, puis est refusée. De même, les index uniques
-partiels empêchent deux emprunts simultanés d'un même vélo ou par un même
-adhérent.
+\begin{table}[H]
+\centering
+\footnotesize
+\debuttab
+\begin{tabularx}{\textwidth}{|S{1.1cm}|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Cas & \entete Situation & \entete Sortie réelle de PostgreSQL \\
+\hline
+B1 & Restitution de \texttt{V0031} en station~2 & \texttt{disponible}, station~2, kilométrage 481,8, batterie 61\,\%. \\
+\hline
+G11 & Batterie à 120\,\% & \texttt{ERROR: new row for relation "velo" violates check constraint "ck\_velo\_batterie"} \\
+\hline
+\end{tabularx}
+\caption{Extrait de la sortie de \texttt{psql -d flotte\_velos -f sql/demo.sql}}
+\label{tab:demo_sortie}
+\end{table}
 
 % -------------------------------------------------------------------
-\section{Choix algorithmiques et optimisation des performances}
+\section{Évolution de l'implantation}
+\label{sec:evolution_impl}
+
+L'implantation s'est faite par versions successives. Les tableaux~\ref{tab:evolution_impl} et~\ref{tab:evolution_impl2}
+rappellent, pour chaque décision, la version initiale, ce qui l'a remplacée et la raison du
+choix. Les « avant » sont tirés de l'historique \texttt{git} du dépôt. Les décisions
+chiffrées s'appuient sur les mesures du chapitre~\ref{chap:performance}\,; pour les autres,
+la colonne « Pourquoi » donne la justification technique du choix.
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.6cm}|Y|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Sujet & \entete Avant & \entete Après & \entete Pourquoi \\
+\hline
+Consultations & \texttt{SELECT} avec valeurs écrites en dur (\texttt{'Talence'}, \texttt{'Talence Centre'}) & Fonctions SQL paramétrées, appelées par \texttt{SELECT * FROM f(?)} & Une fonction se réutilise sans recopier la requête ; le site PHP n'a plus qu'à l'appeler. \\
+Statistiques & \texttt{PREPARE ... EXECUTE}, avec \texttt{DEALLOCATE ALL} en tête de fichier & \texttt{CREATE OR REPLACE FUNCTION} & Un \texttt{PREPARE} n'existe que dans la session qui l'a créé ; chaque page PHP ouvre sa propre connexion et ne le retrouverait pas. \\
+Total d'emprunts (S1) & Seulement les 30 derniers jours & Total depuis toujours, total sur 30~jours et adhérents distincts sur 30~jours & L'énoncé demande « le nombre total d'emprunts » \emph{et} les adhérents distincts des trente derniers jours. \\
+Distances d'une semaine & Sept jours finissant à la date donnée (\texttt{velo\_2}) & Semaine ISO lundi--dimanche contenant la date (\texttt{distances\_semaine}) & « Une semaine donnée » s'entend comme une semaine calendaire ; le nom \texttt{velo\_2} n'était pas explicite. \\
+Vélos jamais empruntés & \texttt{NOT IN (SELECT reference FROM emprunt)} & \texttt{NOT EXISTS} & \textbf{Mesuré} à $10^6$ emprunts : \texttt{NOT IN} n'a pas terminé en 20~s (sous-plan non haché), \texttt{NOT EXISTS} : 30~ms. \\
+Top~3 par commune & Sous-requête corrélée & \texttt{RANK() OVER (PARTITION BY ...)} & Une seule passe, et les ex æquo sont conservés. \textbf{Mesuré} : gain de 1,5 à 2, mais moins de 3~ms avec 40 stations : c'est un choix de lisibilité, non de performance. \\
+\hline
+\end{tabularx}
+\caption{Évolution des choix d'implantation (1) : requêtes}
+\label{tab:evolution_impl}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.6cm}|Y|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Sujet & \entete Avant & \entete Après & \entete Pourquoi \\
+\hline
+Index & Aucun index de performance & Huit index \texttt{idx\_*} & \textbf{Mesuré} à $10^6$ emprunts : gain de $\times 10$ à $\times 170$ sur les requêtes filtrées (jusqu'à $\times 8\,848$ pour \attr{frequentation\_stations}, dû aussi à l'écriture de la requête), aucun effet sur les agrégations globales ; coût : environ 35\,\% d'espace en plus. \\
+Précision des dates & \texttt{TIMESTAMP} (microsecondes) & \texttt{TIMESTAMP(0)} et \texttt{CHECK} arrivée $\ge$ départ & La seconde suffit. Le \texttt{>=} est nécessaire : une fois arrondie, une arrivée dans la même seconde que le départ serait refusée par \texttt{>} (cas observé en test). \\
+Distance entre stations & Table \texttt{distance} limitée aux paires de moins de 8~km : \texttt{restituer} donnait une distance \texttt{NULL} ailleurs & \texttt{distance\_entre} : valeur de la table, sinon estimation GPS (Haversine $+25\,\%$) & Cas reproduit par le scénario F4. Une distance estimée vaut mieux qu'un trou dans les statistiques. \\
+Suppressions & Refus par les clés étrangères dès qu'un historique existe & Anonymisation d'un adhérent, vélo mis \texttt{hors\_service}, station refusée si occupée ou utilisée ; puis \textbf{résiliation} (\texttt{date\_resiliation}, \texttt{resilier\_adhesion}) & L'historique des emprunts et des interventions est nécessaire aux statistiques. La résiliation permet de mettre fin à une adhésion sans rien effacer, et l'anonymisation marque désormais l'adhérent résilié. \\
+Règles d'emprunt & Seuil de 20\,\% et règle d'adhésion écrits à plusieurs endroits (trigger, consultation, site) & Fonctions \texttt{batterie\_min()} et \texttt{adhesion\_valide(id, date)}, source unique & Le trigger, \texttt{velos\_empruntables}, \texttt{adhesion()} et le site ne peuvent plus diverger ; le site n'affiche plus un emprunt que le trigger refuserait. \\
+Batterie & Jamais décrémentée & $-2\,\%$ par km à la restitution (minimum 0\,\%) & Rendre la règle de batterie minimale cohérente : 20\,\% représentent 10~km d'autonomie, au-delà du plus long trajet du jeu de données. \\
+Jeu de données & Environ 140 lignes d'insertion, puis 350 & 705 lignes, puis base générée à grande échelle (chapitre~\ref{chap:performance}) & Obtenir des cas limites réalistes : ex æquo dans les classements, stations pleines ou presque vides, vélos jamais empruntés, maintenance répétée. \\
+\hline
+\end{tabularx}
+\caption{Évolution des choix d'implantation (2) : données, règles et suppressions}
+\label{tab:evolution_impl2}
+\end{table}
+
+Deux enseignements se dégagent de ces itérations. D'abord, les règles de gestion
+gagnent à être écrites \emph{une seule fois}, dans la base : c'est le sens de
+\texttt{batterie\_min()} et \texttt{adhesion\_valide()}, que le trigger, les consultations
+et le site réutilisent. Ensuite, les optimisations ont été jugées sur mesure et non
+supposées : l'anti-jointure et les index apportent un gain net sur grand volume, alors
+que le fenêtrage \texttt{RANK()} ne se justifie que par la lisibilité.
+
+
+
+% ===================================================================
+% CHAPITRE IV : TRANSACTIONS ET CONCURRENCE
+% ===================================================================
+\chapter{Transactions et concurrence}
+\label{chap:concurrence}
+
+Plusieurs adhérents utilisent la base en même temps : deux restitutions peuvent
+viser la dernière borne libre d'une station, deux adhérents peuvent vouloir le
+même vélo. Ce chapitre applique à ces cas le cours « Concurrence dans un SGBD » :
+propriétés ACID, ordonnancements, sérialisabilité, verrouillage et
+interblocage. Ce qui dépasse le cours (MVCC, niveaux d'isolation de PostgreSQL)
+est signalé comme complément dans la section~\ref{sec:complement_pg}.
+Les ordonnancements sont \emph{analysés} à partir du code des triggers et des
+fonctions ; ils n'ont pas été rejoués avec deux sessions simultanées (voir les
+limites en fin de rapport).
+
+\section{Nos transactions et les propriétés ACID}
+
+Chaque fonction de \texttt{update.sql} (\attr{emprunter}, \attr{restituer},
+\attr{mettre\_en\_maintenance}, \attr{terminer\_maintenance},
+\attr{deplacer\_velos}) est exécutée par PostgreSQL dans une transaction : celle
+de l'instruction qui l'appelle, ou celle que le client a ouverte avec
+\texttt{BEGIN}. Les triggers s'exécutent dans cette même transaction.
+
+\begin{itemize}[itemsep=1pt, topsep=2pt]
+    \item \textbf{Atomicité.} Si la station d'arrivée est pleine,
+          \attr{trg\_velo\_capacite} lève une exception : toute la restitution est
+          annulée, l'emprunt reste en cours et le kilométrage du vélo ne change
+          pas (scénario~B2 de \texttt{demo.sql}).
+    \item \textbf{Cohérence.} Les contraintes (\texttt{CHECK}, clés, index
+          uniques) et les triggers refusent tout état qui violerait une règle de
+          gestion : la transaction ne peut pas valider une base incohérente.
+    \item \textbf{Durabilité.} Une fois le \texttt{COMMIT} accepté, les
+          modifications survivent à un arrêt du serveur. Le site PHP appelle chaque
+          fonction en mode validation automatique (\emph{autocommit}) : chaque
+          appel est validé dès qu'il réussit.
+    \item \textbf{Isolation.} Elle fait l'objet des sections suivantes : il faut
+          que l'effet de transactions simultanées soit celui d'une exécution
+          l'une après l'autre.
+\end{itemize}
+
+\section{Ordonnancements : deux restitutions dans la dernière borne}
+\label{sec:ordonnancement}
+
+Soit une station $S$ de capacité $c$ qui contient $c-1$ vélos : il reste une
+borne libre. Deux adhérents rendent chacun un vélo dans $S$ au même moment. Notons
+$X$ le nombre de vélos garés dans $S$ : \attr{trg\_velo\_capacite} le \emph{lit}
+(\texttt{COUNT}) puis la restitution le \emph{modifie} (le vélo rejoint $S$).
+Chaque transaction exécute donc $R(X)$ puis $W(X)$.
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabular}{|S{1.6cm}|Q{6.3cm}|Q{6.3cm}|}
+\hline
+\rowcolor{enseirbblue}\entete Temps & \entete $T_1$ (restitue $V_a$ dans $S$) & \entete $T_2$ (restitue $V_b$ dans $S$) \\
+\hline
+1 & $R_1(X)$ : lit $c-1$ vélos, place libre & \\
+2 & & $R_2(X)$ : lit $c-1$ vélos, place libre \\
+3 & $W_1(X)$ : $V_a$ rejoint $S$ & \\
+4 & & $W_2(X)$ : $V_b$ rejoint $S$ \\
+\hline
+\end{tabular}
+\caption{Ordonnancement entrelacé de deux restitutions, sans verrou}
+\label{tab:ordonnancement}
+\end{table}
+
+Cet ordonnancement n'est \textbf{pas acceptable}. Ses conflits (deux opérations de
+transactions différentes sur le même objet, dont une écriture) donnent le
+graphe de précédence suivant :
+\begin{itemize}[itemsep=1pt, topsep=2pt]
+    \item $R_1(X)$ précède $W_2(X)$ : arc $T_1 \to T_2$ ;
+    \item $R_2(X)$ précède $W_1(X)$ : arc $T_2 \to T_1$.
+\end{itemize}
+Le graphe contient un \textbf{cycle} $T_1 \to T_2 \to T_1$ : l'ordonnancement
+n'est pas sérialisable par conflit. Aucune exécution en série ne produirait ce
+résultat : en série, la seconde transaction lirait $c$ vélos et serait refusée,
+alors qu'ici les deux sont acceptées et la station contient $c+1$ vélos pour $c$
+bornes.
+
+Le \textbf{double emprunt d'un même vélo} a la même structure : $T_1$ et $T_2$
+lisent toutes deux l'état \attr{disponible} du vélo ($R_1, R_2$), puis chacune
+le fait passer à \attr{en\_utilisation} ($W_1, W_2$). Le graphe a le même cycle,
+et le vélo serait emprunté deux fois. Il en va de même pour un adhérent qui
+lance deux emprunts à la fois.
+
+\section{Protections mises en place}
+\label{sec:protections}
+
+\begin{itemize}[itemsep=2pt, topsep=2pt]
+    \item \textbf{Index uniques partiels} (\attr{uq\_emprunt\_velo\_en\_cours},
+          \attr{uq\_emprunt\_adherent\_en\_cours}). L'isolation est ici
+          \emph{déclarative} : la base refuse le second emprunt en cours d'un
+          même vélo ou d'un même adhérent, quel que soit l'entrelacement. Le
+          site traduit l'erreur en message lisible.
+    \item \textbf{Verrou exclusif sur la station} (\texttt{SELECT ... FOR UPDATE}
+          dans \attr{trg\_velo\_capacite}). Le verrou est acquis \emph{avant} le
+          \texttt{COUNT}. $T_2$ attend alors la fin de $T_1$, recompte les vélos
+          (elle en lit $c$) et est refusée. L'ordonnancement devient
+          $R_1 W_1 C_1 R_2$ : une exécution en série, donc sérialisable.
+    \item \textbf{Verrou exclusif sur le vélo} dans \attr{trg\_emprunt\_depart} et
+          dans les fonctions de maintenance : la seconde transaction attend, relit
+          l'état du vélo et constate qu'il n'est plus disponible.
+\end{itemize}
+
+Le verrou est tenu jusqu'à la fin de la transaction (\texttt{COMMIT} ou
+\texttt{ROLLBACK}) : on retrouve le \textbf{verrouillage à deux phases strict},
+où les verrous exclusifs ne sont relâchés qu'à la validation. Il garantit la
+sérialisabilité par conflit des transactions concernées, et l'ordonnancement
+obtenu est \emph{strict} : aucune transaction ne lit ni n'écrase une donnée non
+validée, d'où l'absence d'avortement en cascade et la récupérabilité.
+
+Le verrou porte sur \textbf{une seule ligne} (la station ou le vélo concernés,
+repérés par clé primaire), pas sur la table. Deux restitutions dans des stations
+différentes ne se bloquent donc pas : la granularité fine limite l'attente aux
+seules transactions réellement en conflit.
+
+\section{Interblocage}
+\label{sec:interblocage}
+
+Un interblocage apparaît quand des transactions s'attendent en cycle : $T_1$
+détient un verrou que veut $T_2$, et inversement. PostgreSQL le détecte (graphe
+d'attente) et annule l'une des transactions, qui reçoit une erreur ; l'autre
+continue. C'est la détection de deadlock du cours.
+
+D'après le code, nos fonctions prennent, dans cet ordre, le verrou du ou des
+vélos puis celui de la station d'arrivée (par le trigger de capacité). Tant que
+toutes les transactions respectent cet ordre, aucun cycle n'est possible :
+c'est la \emph{prévention} par ordre de verrouillage fixe.
+\attr{deplacer\_velos} est la fonction la plus exposée, car elle verrouille
+plusieurs vélos à la fois (\texttt{FOR UPDATE} sur les $n$ vélos choisis). Deux
+déplacements de sens opposé (de $A$ vers $B$ et de $B$ vers $A$) ne partagent
+aucun vélo : ils ne s'attendent pas. Le risque restant concerne deux déplacements
+qui choisiraient les \emph{mêmes} vélos dans un ordre différent, par exemple si
+des vélos ont la même batterie : leur ordre de verrouillage n'est alors pas
+déterminé par le tri \texttt{ORDER BY niveau\_batterie DESC}. Ajouter la
+référence du vélo comme second critère de tri en ferait un ordre total.
+
+\section{Complément hors cours : MVCC et niveau d'isolation de PostgreSQL}
+\label{sec:complement_pg}
+
+PostgreSQL n'utilise pas le verrouillage pour les lectures : il applique le
+\textbf{MVCC} (chaque transaction lit une version cohérente des données, sans
+bloquer les écrivains). Les verrous du chapitre ne servent donc qu'à ordonner
+les écritures concurrentes. Le niveau d'isolation par défaut est
+\texttt{READ COMMITTED} : chaque instruction voit les données validées au moment
+où elle démarre.
+
+Deux conséquences expliquent nos choix :
+\begin{itemize}[itemsep=1pt, topsep=2pt]
+    \item le \texttt{COUNT(*)} de \attr{trg\_velo\_capacite} doit être
+          \emph{postérieur} à l'acquisition du verrou : exécuté avant, il verrait
+          l'état d'avant la validation de l'autre transaction (le défaut de la
+          table~\ref{tab:ordonnancement}) ;
+    \item après une attente sur \texttt{FOR UPDATE}, PostgreSQL réévalue la ligne
+          verrouillée avec sa nouvelle version validée, ce qui permet à $T_2$ de
+          constater que le vélo n'est plus disponible.
+\end{itemize}
+Par comparaison, le cours présente des méthodes à verrous ou à estampilles pour
+obtenir des ordonnancements sérialisables ; PostgreSQL combine le MVCC pour les
+lectures et les verrous de ligne pour les conflits d'écriture.
+
+\section{Choix de verrouillage}
+
+Le choix central est la \textbf{granularité du verrou} : une ligne (station ou
+vélo) plutôt que la table entière. Un verrou de table sur \rel{Velo} ou
+\rel{Station} garantirait aussi la sérialisabilité, mais bloquerait toutes les
+restitutions du réseau pendant chaque transaction. Le verrou de ligne protège
+exactement la ressource en conflit (la dernière borne d'une station donnée) et
+laisse les autres stations libres. Les index uniques partiels complètent ce
+dispositif sans verrou explicite pour les règles « un seul emprunt en cours ».
+
+
+% ===================================================================
+% CHAPITRE V : PERFORMANCES
+% ===================================================================
+\chapter{Performances : mesures avant et après optimisation}
+\label{chap:performance}
+
+Les choix d'optimisation (index, écriture des requêtes) sont ici \textbf{mesurés}
+et non supposés. Le banc d'essai se trouve dans le dossier \texttt{perf/}, les
+chiffres bruts dans \texttt{perf/resultats/} et leur commentaire détaillé dans
+\texttt{perf/RESULTATS.md}.
+
+\section{Protocole de mesure}
+\label{sec:protocole}
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.7cm}|Y|}
+\hline
+Matériel & Intel Core i5-12500H (16 threads), 16~Go de RAM, Windows~11. \\
+SGBD & PostgreSQL 18.6, configuration par défaut (\texttt{work\_mem} = 4~Mo, \texttt{shared\_buffers} = 128~Mo). \\
+Données & Base du projet complétée par \texttt{perf/generer.sql} : $n$ emprunts terminés sur 365~jours, $n/20$ adhérents, $n/100$ vélos, $n/20$ interventions, 40 stations. Générées avec \texttt{setseed} (reproductibles), réparties uniformément. \\
+Échelles & $n = 10\,000$, $100\,000$ et $1\,000\,000$. \\
+« Avant » & Les 8 index \texttt{idx\_*} sont retirés. Les clés primaires et les index uniques partiels (règles de gestion) restent. \\
+« Après » & Les 8 index sont créés, puis \texttt{ANALYZE}. \\
+Requêtes & Les fonctions SQL du projet, appelées par \texttt{SELECT count(*) FROM (SELECT * FROM f(...)) q}. \\
+Mesure & Durée en ms : médiane de 5 exécutions après une exécution d'échauffement. Une requête est interrompue après 20~s. \\
+\hline
+\end{tabularx}
+\caption{Protocole du banc d'essai de performance}
+\label{tab:protocole}
+\end{table}
+
+\textbf{Précautions de lecture.} Toutes les pages sont en cache (aucune lecture
+disque dans les plans) : on mesure le coût de calcul et d'accès mémoire, pas les
+lectures disque, où l'écart serait plus grand. Les durées inférieures à
+environ 1~ms sont dans le bruit de mesure. Il s'agit d'une seule machine et d'une
+seule série de données uniformes. Le coût des index à l'écriture n'a \emph{pas}
+été mesuré.
+
+% -------------------------------------------------------------------
+\section{Coût d'une requête : pages, arbres B+ et choix d'écriture}
 
 Dans un SGBD, la complexité d'une requête se mesure en \textbf{nombre de pages
 mémoire chargées ou sauvegardées} ($|R|$ pages pour une table $R$, contenant
@@ -841,7 +1209,6 @@ l'\textbf{optimisation algébrique des plans d'exécution}
 \label{fig:opt_index}
 \end{figure}
 
-\newpage
 En complément de ces index partiels, trois leviers réduisent le nombre de pages lues :
 \begin{itemize}
     \item \textbf{Compacité des tuples (3FN)} : factoriser \rel{Modele} et \rel{Commune} remplace des chaînes répétées par une clé entière ($4$~octets), ce qui augmente $T_R$ et réduit $|R|$.
@@ -910,8 +1277,306 @@ D'autres choix d'écriture de requêtes et de transactions limitent directement 
     \item \textbf{Concurrence ciblée (\texttt{FOR UPDATE})} : les verrous exclusifs portent sur une unique ligne identifiée par clé primaire (vélo ou station), sans bloquer le reste de la table.
 \end{itemize}
 
-% -------------------------------------------------------------------
-\section{Limites connues}
+
+\section{Effet des index}
+\label{sec:effet_index}
+
+Le tableau~\ref{tab:gains} donne, pour chaque requête et chaque échelle, la durée
+(en ms) sans index puis avec index, et le gain (durée avant / durée après).
+Le symbole $\approx$ signifie qu'aucun écart significatif n'est observé ;
+$^\ast$ indique une durée inférieure à 1~ms, donc proche du bruit.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\debuttab
+\begin{tabularx}{\textwidth}{|S{4.4cm}|Z|Z|Z|}
+\hline
+\rowcolor{enseirbblue}\entete Requête & \entete $n = 10^4$ & \entete $n = 10^5$ & \entete $n = 10^6$ \\
+\hline
+\attr{historique\_adherent} & 2,53 / 1,56 ($\times 2$) & 24,4 / 2,36 ($\times 10$) & 55,8 / 4,16 ($\times 13$) \\
+\attr{velos\_station} & 0,66 / 0,88 ($\approx$) & 0,96 / 0,77 ($\approx$) & 0,88 / 0,33$^\ast$ ($\times 3$) \\
+\attr{stations\_commune} & 0,97 / 1,01 ($\approx$) & 1,09 / 1,06 ($\approx$) & 0,90 / 0,54$^\ast$ ($\times 2$) \\
+\attr{velos\_en\_cours} & 0,47 / 0,40 ($\approx$) & 0,47 / 0,47 ($\approx$) & 0,11 / 0,17$^\ast$ ($\approx$) \\
+\attr{velos\_jamais\_empruntes} & 3,88 / 1,01 ($\times 4$) & 28,6 / 3,90 ($\times 7$) & 155 / 14,9 ($\times 10$) \\
+\attr{adherents\_multi\_velos\_jour} & 22,2 / 22,8 ($\approx$) & 319 / 276 ($\approx$) & 1\,602 / 1\,298 ($\approx$) \\
+\attr{nb\_total\_emprunts} & 21,7 / 23,6 ($\approx$) & 262 / 346 ($\approx$) & 1\,465 / 1\,252 ($\approx$) \\
+\attr{distances\_semaine} & 7,47 / 1,36 ($\times 5$) & 67,0 / 1,84 ($\times 36$) & 133 / 0,77$^\ast$ ($\times 172$) \\
+\attr{utilisation\_velos} & 2,99 / 0,86 ($\times 3$) & 30,0 / 1,71 ($\times 18$) & 70,2 / 1,83 ($\times 38$) \\
+\attr{frequentation\_stations} & 140 / 1,93 ($\times 72$) & 1\,270 / 3,95 ($\times 321$) & 5\,884 / 0,67$^\ast$ ($\times 8\,848$) \\
+\attr{classement\_stations} & 5,49 / 0,85 ($\times 6$) & 36,7 / 1,42 ($\times 26$) & 64,0 / 0,48$^\ast$ ($\times 134$) \\
+\attr{stats\_maintenance} & 1,35 / 0,95 ($\approx$) & 5,82 / 6,58 ($\approx$) & 24,8 / 21,4 ($\approx$) \\
+\hline
+\end{tabularx}
+\caption{Durée en ms sans index / avec index (gain), selon le nombre $n$ d'emprunts}
+\label{tab:gains}
+\end{table}
+
+Les requêtes filtrées sur une colonne indexée gagnent un facteur qui croît avec
+$n$ : sans index, la table \rel{Emprunt} est parcourue en entier, avec index
+seules les pages utiles sont lues. Le cours mesure le coût en pages ; le
+tableau~\ref{tab:pages} le confirme à $n = 10^6$ (\texttt{EXPLAIN (ANALYZE,
+BUFFERS)}).
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|Y|N|N|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Requête (écrite à plat) & \entete Sans index & \entete Avec index & \entete Plan avec index \\
+\hline
+Historique d'un adhérent & 11\,103 & 742 & \emph{Bitmap Index Scan} sur \attr{idx\_emprunt\_adherent} \\
+Distances d'une semaine & 10\,390 & 101 & \emph{Index Scan} sur \attr{idx\_emprunt\_depart} \\
+Départs d'une station sur 30~jours & 10\,314 & 4 & \emph{Index Only Scan} sur \attr{idx\_emprunt\_station\_depart} \\
+\hline
+\end{tabularx}
+\caption{Pages lues à $n = 10^6$ emprunts}
+\label{tab:pages}
+\end{table}
+
+Sans index, ces trois requêtes parcourent toute la table (environ 10\,300 pages).
+
+\textbf{Coût en espace.} À $n = 10^6$, les 8 index occupent environ 36~Mo : la
+table \rel{Emprunt} passe de 102 à 138~Mo (+\,35\,\%). Les cinq index sur
+\rel{Emprunt} font de 6,8 à 8,3~Mo chacun ; les trois autres moins de 2~Mo.
+
+\textbf{Une réserve sur \attr{frequentation\_stations}.} Le gain de
+$\times 8\,848$ tient autant à l'écriture de la fonction qu'à l'index : elle
+contient deux sous-requêtes corrélées par station, soit environ 80 balayages
+complets de \rel{Emprunt} sans index. Une version à agrégation unique
+(\texttt{GROUP BY}) serait robuste même sans index.
+
+\section{Ce que les index n'améliorent pas}
+\label{sec:index_inutiles}
+
+\begin{itemize}[itemsep=1pt, topsep=2pt]
+    \item \attr{nb\_total\_emprunts} et \attr{adherents\_multi\_velos\_jour}
+          agrègent toute la table \rel{Emprunt}, sans filtre sélectif : aucun index
+          ne peut éviter de la lire. Les écarts observés (environ $\pm 20\,\%$) ne
+          sont pas significatifs.
+    \item \attr{stats\_maintenance} : le filtre « dernière année » retient la
+          majorité des interventions générées, donc le balayage séquentiel reste
+          aussi bon.
+    \item \attr{stations\_commune}, \attr{velos\_station}, \attr{velos\_en\_cours} :
+          tables petites (40 stations) ou déjà servies par l'index unique partiel ;
+          tout se joue sous la milliseconde.
+    \item \attr{idx\_station\_commune} et \attr{idx\_velo\_station\_etat} : aucune
+          mesure ne démontre leur utilité sur ces volumes. Ils sont conservés,
+          mais leur gain n'est pas établi ici.
+\end{itemize}
+
+\section{Variantes d'écriture}
+\label{sec:variantes}
+
+Mesurées avec les index en place (durée en ms).
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|Y|N|N|N|}
+\hline
+\rowcolor{enseirbblue}\entete Requête & \entete $n = 10^4$ & \entete $n = 10^5$ & \entete $n = 10^6$ \\
+\hline
+Vélos jamais empruntés, \texttt{NOT EXISTS} & 1,51 & 4,28 & 29,6 \\
+Vélos jamais empruntés, \texttt{LEFT JOIN ... IS NULL} & 4,01 & 34,0 & 87,9 \\
+Vélos jamais empruntés, \texttt{NOT IN} & 4,36 & 31,8 & $\ge 20\,000$ (interrompu) \\
+Top~3 par commune, \texttt{RANK() OVER (PARTITION BY ...)} & 0,91 & 1,31 & 0,47 \\
+Top~3 par commune, sous-requête corrélée & 2,18 & 3,17 & 0,89 \\
+\hline
+\end{tabularx}
+\caption{Variantes d'écriture d'une même requête}
+\label{tab:variantes}
+\end{table}
+
+\begin{itemize}[itemsep=2pt, topsep=2pt]
+    \item \textbf{\texttt{NOT IN}.} À $10^6$ emprunts, la requête n'a pas terminé en
+          20~s. Le plan montre un sous-plan \emph{non haché} : la liste des
+          références (un million de lignes) dépasse \texttt{work\_mem}, donc chaque
+          vélo (environ 10\,000) reparcourt la liste matérialisée ; le coût passe de
+          linéaire à presque quadratique. \texttt{NOT EXISTS} reste à 30~ms : c'est le
+          choix retenu pour \attr{velos\_jamais\_empruntes}.
+    \item \textbf{\texttt{RANK()} contre sous-requête corrélée.} \texttt{RANK()} est
+          1,5 à 2 fois plus rapide, mais les deux variantes restent sous 3~ms. Avec
+          40 stations, l'avantage théorique ($O(|S| \log |S|)$ contre $O(|S|^2)$) ne
+          se voit pas : \texttt{RANK()} est retenu pour sa lisibilité et parce
+          qu'il conserve les ex æquo, non pour un gain mesurable.
+\end{itemize}
+
+\section{Choix d'optimisation}
+
+Les mesures confirment l'intérêt des index sur les requêtes filtrées
+(\attr{historique\_adherent}, \attr{distances\_semaine}, \attr{utilisation\_velos},
+\attr{classement\_stations}) et le choix de \texttt{NOT EXISTS}. Elles montrent
+aussi les limites du dispositif : les agrégations sur toute la table ne profitent
+d'aucun index, et deux index (\attr{idx\_station\_commune},
+\attr{idx\_velo\_station\_etat}) n'ont pas de gain démontré : ce sont les
+premiers candidats à la suppression. Trois pistes sont identifiées sans avoir
+été réalisées :
+\begin{enumerate}[itemsep=1pt, topsep=2pt]
+    \item un index sur \attr{adherent(nom, prenom)}, ou une recherche par
+          \attr{id\_adherent} : dans l'historique d'un adhérent, 715 des 742 pages
+          lues viennent du balayage séquentiel de \rel{Adherent} (50\,000 lignes) ;
+    \item réécrire \attr{frequentation\_stations} avec un seul \texttt{GROUP BY} ;
+    \item mesurer le coût des index à l'écriture (insertion d'emprunts), pour
+          compléter le bilan avantages / coûts.
+\end{enumerate}
+
+
+% ===================================================================
+% CHAPITRE VI : INTERFACE WEB
+% ===================================================================
+\chapter{Interface web}
+\label{chap:web}
+
+Le site, dans le dossier \texttt{web/}, offre des pages simples pour
+\textbf{consulter}, voir des \textbf{statistiques} et \textbf{modifier} la base.
+Il n'y a pas de mot de passe : sur l'accueil, on choisit un adhérent dans la
+liste, ou l'espace d'administration.
+
+\section{Environnement d'exécution}
+
+Le site est écrit en PHP sans framework et accède à PostgreSQL par PDO. La commande
+\texttt{make run} enchaîne trois étapes : création de \texttt{web/config.php} à
+partir des variables \texttt{DB\_*} (ce fichier contient les identifiants et
+n'est pas versionné), création et peuplement de la base (\texttt{drop.sql},
+\texttt{create.sql}, \texttt{insert.sql}, puis les fonctions de \texttt{consult.sql},
+\texttt{stats.sql} et \texttt{update.sql}), et lancement du serveur intégré de PHP
+sur \texttt{localhost:8000}.
+
+\section{Pages et principe de découpage}
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|V{4cm}|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Page & \entete Rôle \\
+\hline
+index.php & Accueil : choisir un adhérent, ou l'administration. \\
+\multicolumn{2}{|l|}{\cellcolor{enseirbblue!30}\textit{Espace adhérent}} \\
+adherent.php & Tableau de bord : adhésion (valide, expirée, résiliée), bouton « Résilier mon adhésion ». \\
+emprunter.php & Choisir une station, puis un vélo ; les vélos à batterie insuffisante sont grisés. \\
+historique.php & Historique des emprunts. \\
+emprunt\_en\_cours.php & Panneau présent sur toutes les pages : chronomètre, station d'arrivée, bouton « Rendre le vélo ». \\
+\multicolumn{2}{|l|}{\cellcolor{enseirbblue!30}\textit{Espace administration}} \\
+admin.php, consultations.php & Tableau de bord ; consultations sans paramètre. \\
+statistiques.php & Les six fonctions de \texttt{stats.sql}. \\
+maintenance.php & Mise en maintenance et remise en service. \\
+adhesions.php & Liste des adhérents, renouvellement et résiliation. \\
+deplacer.php & Remplissage des stations et déplacement de vélos. \\
+gestion.php & Ajouts, modifications et suppression d'un vélo : un formulaire par fonction de \texttt{update.sql}. \\
+\multicolumn{2}{|l|}{\cellcolor{enseirbblue!30}\textit{Fichiers communs}} \\
+connexion.php & Connexion PDO, session, fonctions \texttt{h()}, \texttt{retour()}, \texttt{tableau()}, \texttt{erreur()}. \\
+entete.php, pied.php, style.css & Début et fin de chaque page, navigation, messages, style. \\
+\hline
+\end{tabularx}
+\caption{Pages du site}
+\label{tab:pages_web}
+\end{table}
+
+La règle de conception est que \textbf{le SQL reste dans \texttt{sql/}} : le PHP
+appelle des fonctions (\texttt{SELECT * FROM f(?)}) et n'embarque aucune requête
+métier. Les règles de gestion sont donc écrites une seule fois, dans la base, et
+le site ne peut pas les contourner. Chaque page place sa logique PHP en haut,
+puis le contenu entre \texttt{entete.php} et \texttt{pied.php}. La méthode
+\texttt{GET} sert à lire, \texttt{POST} à modifier.
+
+\section{Sécurité et messages d'erreur}
+
+\begin{itemize}[itemsep=2pt, topsep=2pt]
+    \item \textbf{Requêtes préparées.} Toute valeur venant d'un formulaire passe
+          par \texttt{prepare} et \texttt{execute} avec des paramètres \texttt{?} :
+          aucune concaténation dans une requête.
+    \item \textbf{Échappement des sorties.} Tout texte venant de la base ou d'un
+          formulaire est écrit avec \texttt{h()} (\texttt{htmlspecialchars}), sinon
+          un nom contenant du HTML ou du JavaScript serait exécuté par le
+          navigateur.
+    \item \textbf{Redirection après \texttt{POST}.} Après une action réussie,
+          \texttt{retour()} garde le message en session et recharge la page en
+          \texttt{GET} : actualiser la page ne rejoue pas l'action.
+    \item \textbf{Restitution réservée au propriétaire.} \attr{restituer} ne
+          contrôle que la référence du vélo ; la page vérifie donc que l'emprunt en
+          cours appartient bien à l'adhérent sélectionné.
+    \item \textbf{Refus des triggers.} Un \texttt{RAISE EXCEPTION} lève une
+          exception PDO ; \texttt{erreur()} en extrait le message, sans préfixe
+          \texttt{ERROR:} ni lignes de contexte. Les violations de contrainte
+          (qui ne passent pas par un trigger) sont traduites en messages français :
+          emprunt déjà en cours, adresse électronique déjà utilisée, batterie hors
+          de $[0, 100]$, etc.
+\end{itemize}
+
+\section{Évolution du site}
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.6cm}|Y|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Sujet & \entete Avant & \entete Après & \entete Pourquoi \\
+\hline
+Organisation & Une page de gestion unique & Espaces adhérent et administration, une page par fonction & Pages plus courtes, une responsabilité chacune. \\
+Sécurité & Sorties non échappées, action rejouée à l'actualisation, restitution possible du vélo d'un autre & \texttt{h()}, redirection après \texttt{POST}, contrôle du propriétaire de l'emprunt & Revue de sécurité du site avant livraison. \\
+Messages d'erreur & Seul le message des triggers était extrait de l'erreur PDO & Violations de contrainte aussi traduites en français & Un refus de règle de gestion doit être lisible par l'adhérent, qu'il vienne d'un trigger ou d'une contrainte. \\
+Suppression & Suppression d'un adhérent ou d'une station depuis la page de gestion & Résiliation (bouton « Résilier mon adhésion » et page \texttt{adhesions.php}) ; la page de gestion ne propose plus ces deux suppressions & L'historique est conservé ; le renouvellement réactive l'adhésion. \\
+Liste des vélos & Bouton « Emprunter » sur tous les vélos & Bouton grisé si la batterie est insuffisante ; page d'emprunt masquée si adhésion invalide ou emprunt déjà en cours & Ne pas proposer un emprunt que le trigger refuserait. \\
+\hline
+\end{tabularx}
+\caption{Évolution du site}
+\label{tab:evolution_web}
+\end{table}
+
+
+% ===================================================================
+% CHAPITRE VII : BILAN DE L'ÉVOLUTION
+% ===================================================================
+\chapter{Bilan de l'évolution du projet}
+\label{chap:bilan}
+
+Le tableau~\ref{tab:jalons} retrace les grandes étapes du projet d'après
+l'historique du dépôt \texttt{git} (dates de 2026) et l'amélioration apportée à
+chacune.
+
+\begin{table}[H]
+\centering
+\small
+\debuttab
+\begin{tabularx}{\textwidth}{|S{2.7cm}|Y|Y|}
+\hline
+\rowcolor{enseirbblue}\entete Date & \entete Jalon & \entete Amélioration apportée \\
+\hline
+5 nov. & MCD, \texttt{create.sql} (v1), \texttt{insert.sql} & Première modélisation et premier schéma. \\
+13--19 nov. & \texttt{consult.sql} (v1 puis v2), premières statistiques, correction \attr{retour} $\to$ \attr{arrivee} & Premières requêtes, puis réécriture. \\
+20--25 nov. & Index, jeu de données complet, mises à jour, démonstration des triggers, \texttt{Makefile} & Performances, règles métier en base, tests. \\
+1--4 déc. & Première version du rapport ; statistiques en fonctions ; base plus grande ; index de performance & Requêtes réutilisables par le site, volumétrie réaliste. \\
+10 déc. & Dates à la seconde, distances estimées, consultations en fonctions, site PHP, gestion complète, résiliation, \attr{batterie\_min} et \attr{adhesion\_valide}, batterie à 2\,\% par km & Précision, couverture de l'énoncé, interface, règles écrites une seule fois. \\
+\hline
+\end{tabularx}
+\caption{Jalons du projet}
+\label{tab:jalons}
+\end{table}
+
+Trois enseignements se dégagent de ces itérations :
+\begin{enumerate}[itemsep=2pt, topsep=2pt]
+    \item les règles de gestion sont plus sûres lorsqu'elles sont écrites
+          \emph{une seule fois} dans la base, que le site et les consultations
+          réutilisent (chapitres~\ref{chap:implantation} et~\ref{chap:web}) ;
+    \item les optimisations doivent être \emph{mesurées} : \texttt{NOT EXISTS} et
+          les index apportent un gain net sur grand volume, alors que \texttt{RANK()}
+          ne se justifie que par la lisibilité (chapitre~\ref{chap:performance}) ;
+    \item l'intégrité sous accès concurrents repose sur des verrous de ligne et
+          des index uniques partiels, choisis après analyse des ordonnancements
+          (chapitre~\ref{chap:concurrence}).
+\end{enumerate}
+
+% ===================================================================
+% LIMITES ET PERSPECTIVES
+% ===================================================================
+\section*{Limites et perspectives}
+\addcontentsline{toc}{chapter}{Limites et perspectives}
 
 \begin{itemize}[itemsep=1pt, topsep=2pt]
     \item \textbf{État du vélo :} \attr{etat} est en partie redondant avec
@@ -923,13 +1588,23 @@ D'autres choix d'écriture de requêtes et de transactions limitent directement 
           fonctions de mise à jour, et non par un \texttt{CHECK}.
     \item \textbf{Homonymes :} \attr{historique\_adherent} et \attr{adhesion}
           recherchent par nom et prénom ; une recherche par \attr{id\_adherent}
-          lèverait l'ambiguïté.
+          lèverait l'ambiguïté (et un index sur ces colonnes accélérerait la
+          recherche, chapitre~\ref{chap:performance}).
     \item \textbf{Distance :} sans saisie, la distance enregistrée est celle
           entre les deux stations, et non le trajet réel ; elle vaut donc~0 pour
           un retour dans la station de départ.
-    \item \textbf{Adhérent anonymisé :} son adhésion n'est pas clôturée ; tant
-          qu'elle est valide, la base accepterait encore un emprunt à son
-          identifiant.
+    \item \textbf{Adhérent anonymisé :} l'anonymisation le marque désormais
+          résilié (\attr{date\_resiliation}), donc la base refuse tout nouvel emprunt ;
+          en revanche, un renouvellement le réactiverait sous son identité anonyme.
+    \item \textbf{Concurrence :} les ordonnancements du chapitre~\ref{chap:concurrence}
+          sont analysés d'après le code, mais n'ont pas été rejoués avec deux sessions
+          simultanées. Ordonner totalement le tri de \attr{deplacer\_velos}
+          (référence du vélo en second critère) supprimerait le seul risque
+          d'interblocage identifié.
+    \item \textbf{Performances :} une seule machine et des données uniformes ; le
+          coût des index à l'écriture n'est pas mesuré.
+    \item \textbf{Site web :} aucun mot de passe : n'importe quel visiteur peut
+          choisir un adhérent ou l'espace d'administration.
 \end{itemize}
 
 % ===================================================================
@@ -941,8 +1616,12 @@ D'autres choix d'écriture de requêtes et de transactions limitent directement 
 Ce projet couvre l'ensemble de la chaîne SGBD : modélisation conceptuelle
 justifiée, schéma relationnel en 3FN/FNBC, implantation PostgreSQL assurant
 l'intégrité métier directement en base (contraintes \texttt{CHECK}, index
-uniques partiels et 5~triggers PL/pgSQL validés par 39~scénarios de test), et interface
-web PHP sans framework. Parmi les pistes d'évolution retenues figurent la
+uniques partiels et 5~triggers PL/pgSQL validés par 40~scénarios de test),
+protection des accès concurrents par verrous de ligne (chapitre~\ref{chap:concurrence}),
+optimisations mesurées jusqu'à un million d'emprunts (chapitre~\ref{chap:performance}),
+et interface web PHP sans framework. Le fil conducteur a été l'amélioration par
+itérations, chaque choix étant justifié en fin de chapitre.
+Parmi les pistes d'évolution retenues figurent la
 gestion individuelle des bornes (table \rel{Borne} pour tracer un cadenas
 défectueux), l'historisation des renouvellements d'adhésion et la tarification
 à la durée, l'appel direct des fonctions de \texttt{sql/update.sql} depuis
