@@ -1,0 +1,413 @@
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath, amssymb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc, fit}
+
+\graphicspath{{./}{../rapport/images/}{../docs/modelisation/}}
+
+% ---------- Palette sobre ----------
+\definecolor{enseirbblue}{RGB}{0, 85, 150}
+\definecolor{slate}{RGB}{45, 52, 62}
+\definecolor{muted}{RGB}{110, 118, 129}
+\definecolor{linegray}{RGB}{210, 215, 222}
+\definecolor{softgray}{RGB}{244, 246, 248}
+\definecolor{softgreen}{RGB}{224, 242, 226}
+\definecolor{softblue}{RGB}{219, 234, 254}
+\definecolor{softorange}{RGB}{254, 240, 215}
+\definecolor{softred}{RGB}{254, 226, 226}
+
+% ---------- Thème minimaliste ----------
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=0.95cm, text margin right=0.95cm}
+
+\setbeamercolor{normal text}{fg=slate, bg=white}
+\setbeamercolor{structure}{fg=enseirbblue}
+\setbeamercolor{frametitle}{fg=enseirbblue, bg=white}
+\setbeamercolor{item}{fg=enseirbblue}
+
+\setbeamerfont{frametitle}{size=\large, series=\bfseries}
+
+% Titre de slide sobre + filet fin
+\setbeamertemplate{frametitle}{%
+    \vspace{0.32cm}%
+    \insertframetitle%
+    \par\vspace{0.12cm}%
+    {\color{enseirbblue}\hrule height 0.8pt}%
+    \vspace{0.18cm}%
+}
+
+% Pied de page discret (absent sur la page de titre)
+\setbeamertemplate{footline}{%
+    \ifnum\insertframenumber>1%
+        \leavevmode%
+        \hbox{%
+            \begin{beamercolorbox}[wd=\paperwidth, ht=0.52cm, dp=0.2cm, leftskip=0.95cm, rightskip=0.95cm]{normal text}%
+                {\color{linegray}\hrule height 0.4pt}\vspace{0.08cm}%
+                \scriptsize\color{muted}%
+                ENSEIRB-MATMECA \quad|\quad Projet SGBD -- Flotte de vélos électriques%
+                \hfill%
+                \color{enseirbblue}\insertframenumber{} / \inserttotalframenumber%
+            \end{beamercolorbox}%
+        }%
+    \fi%
+}
+
+% Puces simples
+\setbeamertemplate{itemize item}{\raisebox{0.12ex}{\tiny$\bullet$}}
+\setlength{\leftmargini}{1.0em}
+
+% Macros
+\newcommand{\rel}[1]{\textbf{#1}}
+\newcommand{\attr}[1]{\texttt{#1}}
+\newcommand{\pkd}[1]{\textbf{\underline{#1}}}
+\newcommand{\fkd}[1]{\textit{\#\,#1}}
+
+\newcommand{\tabrel}[5]{%
+    \node[anchor=north, draw=#2!50!black, fill=#2, minimum width=3.25cm,
+          inner sep=2.2pt, font=\scriptsize\bfseries] (#1-t) at (#5) {#3};
+    \node[anchor=north, draw=#2!50!black, fill=white, minimum width=3.25cm,
+          text width=2.95cm, inner sep=3pt, font=\tiny, align=left]
+          (#1-b) at (#1-t.south) {#4};
+    \node[fit=(#1-t)(#1-b), inner sep=0pt] (#1) {};}
+
+\begin{document}
+
+% ============================================================================
+% SLIDE 1 : TITRE
+% ============================================================================
+\begin{frame}[plain]
+    \vspace{0.4cm}
+    \begin{columns}[c]
+        \column{0.55\textwidth}
+            \includegraphics[height=1.35cm]{logo_enseirb.jpg}
+        \column{0.45\textwidth}
+            \raggedleft
+            \footnotesize\color{muted}%
+            2\textsuperscript{e} année -- Filière Informatique\\
+            2026--2027
+    \end{columns}
+
+    \vspace{1.1cm}
+    {\color{enseirbblue}\hrule height 1.2pt}
+    \vspace{0.45cm}
+    {\LARGE\bfseries\color{enseirbblue} Gestion d'une flotte de vélos électriques}\\[0.25cm]
+    {\large\color{slate} Projet SGBD}
+    \vspace{0.45cm}
+    {\color{enseirbblue}\hrule height 1.2pt}
+
+    \vspace{0.75cm}
+    \begin{columns}[t]
+        \column{0.65\textwidth}
+            \footnotesize\color{muted} Auteurs\\[4pt]
+            \normalsize\color{slate}%
+            Anas Rouchdi, Anas Abbarah,\\
+            Achraf Safi, Reda Hasbi
+        \column{0.35\textwidth}
+            \raggedleft
+            \footnotesize\color{muted} Encadrant\\[4pt]
+            \normalsize\color{slate} S. Lombardy
+    \end{columns}
+
+    \vfill
+    {\color{linegray}\hrule height 0.4pt}
+    \vspace{0.18cm}
+    \centering
+    {\scriptsize\color{muted}%
+        1. Modélisation \quad$\cdot$\quad
+        2. Intégrité \quad$\cdot$\quad
+        3. Requêtes \& tests \quad$\cdot$\quad
+        4. Performances \quad$\cdot$\quad
+        5. Interface \& bilan}
+    \vspace{0.15cm}
+\end{frame}
+
+% ============================================================================
+% SLIDE 2 : MODÉLISATION
+% ============================================================================
+\begin{frame}[t]{1. Modélisation (3FN)}
+    \vspace{0.2cm}
+    \begin{columns}[c]
+        \column{0.60\textwidth}
+            \centering
+            \resizebox{0.97\linewidth}{!}{%
+            \begin{tikzpicture}[
+                fk/.style={-{Stealth[length=2mm]}, thick, draw=enseirbblue!85},
+                fkn/.style={fk, dashed},
+                lab/.style={font=\tiny, fill=white, inner sep=0.8pt, text=enseirbblue}
+            ]
+                \tabrel{modele}{softgray}{MODELE}{\pkd{id\_modele}\\ nom\_modele\\ marque}{-5.1, 0}
+                \tabrel{velo}{softgreen}{VELO}{\pkd{reference}\\ date\_mise\_service\\ kilometrage, etat\\
+                    niveau\_batterie\\ \fkd{id\_modele}, \fkd{id\_station}}{0, 0}
+                \tabrel{inter}{softorange}{INTERVENTION}{\pkd{id\_intervention}\\ date\_intervention\\
+                    nature, duree\_heures\\ \fkd{reference}}{5.1, 0}
+
+                \tabrel{adh}{softred}{ADHERENT}{\pkd{id\_adherent}\\ nom, prenom, email\\
+                    adresse, telephone\\ date\_adhesion\\ date\_resiliation\\ \fkd{id\_commune}}{-5.1, -3.55}
+                \tabrel{emp}{softblue}{EMPRUNT}{\pkd{id\_emprunt}\\ date\_heure\_depart\\ date\_heure\_arrivee\\
+                    distance\_parcourue\\ \fkd{id\_adherent}, \fkd{reference}\\ \fkd{id\_station\_depart}\\
+                    \fkd{id\_station\_arrivee}}{0, -3.55}
+                \tabrel{station}{softgreen}{STATION}{\pkd{id\_station}\\ nom\_station, adresse\\
+                    latitude, longitude\\ nb\_bornes\\ \fkd{id\_commune}}{5.1, -3.55}
+
+                \tabrel{commune}{softgray}{COMMUNE}{\pkd{id\_commune}\\ nom\_commune\\ code\_postal}{0, -7.85}
+                \tabrel{dist}{softgray}{DISTANCE}{\pkd{\#\,station\_a}\\ \pkd{\#\,station\_b}\\ distance\_km}{5.1, -7.85}
+
+                \draw[fk]  (velo.west)  -- node[lab, above] {id\_modele} (velo.west -| modele.east);
+                \draw[fk]  (inter.west |- velo.east) -- node[lab, above] {reference} (velo.east);
+                \draw[fkn] (velo.south east) -- node[lab, sloped, above] {id\_station} (station.north west);
+                \draw[fk]  (emp.north)  -- node[lab, right] {reference} (velo.south);
+                \draw[fk]  (emp.west)   -- node[lab, above] {id\_adherent} (emp.west -| adh.east);
+                \draw[fk]  ([yshift=4.5mm]emp.east)  -- node[lab, above] {depart} ([yshift=4.5mm]emp.east -| station.west);
+                \draw[fkn] ([yshift=-4.5mm]emp.east) -- node[lab, below] {arrivee} ([yshift=-4.5mm]emp.east -| station.west);
+                \draw[fk]  (adh.south)  |- node[lab, pos=0.72, above] {id\_commune} (commune.west);
+                \draw[fk]  (station.south west) -- node[lab, sloped, above] {id\_commune} (commune.east);
+                \draw[fk]  ([xshift=-6.5mm]dist.north) -- node[lab, left]  {a} ([xshift=-6.5mm]station.south);
+                \draw[fk]  ([xshift=6.5mm]dist.north)  -- node[lab, right] {b} ([xshift=6.5mm]station.south);
+            \end{tikzpicture}%
+            }\par\vspace{5pt}
+            {\scriptsize\color{muted} 8 tables \;$\cdot$\; plein : \texttt{NOT NULL} \;$\cdot$\; pointillés : peut être \texttt{NULL}}
+
+        \column{0.36\textwidth}
+            \normalsize
+            \begin{itemize}\setlength\itemsep{15pt}
+                \item \textbf{\rel{Emprunt}} en entité
+                \item \textbf{3FN} : \rel{Modele}, \rel{Commune}, GPS (\attr{lat}, \attr{lon})
+                \item \textbf{\rel{Distance}} : $\attr{station\_a} < \attr{station\_b}$
+                \item Batterie $\ge 20\,\%$ · adhésion 1 an
+            \end{itemize}
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 3 : INTÉGRITÉ EN BASE
+% ============================================================================
+\begin{frame}[t]{2. Intégrité et concurrence en base}
+    \vspace{0.25cm}
+    \begin{columns}[T]
+        \column{0.32\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} \texttt{CHECK} / \texttt{UNIQUE}}\\[4pt]
+            {\footnotesize\color{muted} Une ligne (\attr{etat}, batterie, email)}
+        \column{0.34\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} 2 index partiels}\\[4pt]
+            {\footnotesize\color{muted} 1 emprunt en cours max}
+        \column{0.34\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} 5 triggers + \texttt{FOR UPDATE}}\\[4pt]
+            {\footnotesize\color{muted} Capacité, contrôles, MAJ auto}
+    \end{columns}
+
+    \vspace{1.0cm}
+    \centering
+    \resizebox{0.93\textwidth}{!}{%
+    \begin{tikzpicture}[
+        box/.style={draw=slate!75, fill=white, rounded corners=2pt, thick,
+                    text width=3.0cm, minimum height=0.95cm, align=center, font=\scriptsize, inner sep=3pt},
+        boxg/.style={box, fill=softgray},
+        arr/.style={-{Stealth[length=2mm]}, thick, draw=enseirbblue},
+        tag/.style={font=\footnotesize\bfseries, text=enseirbblue, anchor=east}
+    ]
+        \node[tag]  at (-1.85, 0) {\texttt{emprunter()}};
+        \node[boxg] (a1) at (0, 0)     {\texttt{INSERT emprunt}};
+        \node[box]  (a2) at (3.8, 0)   {\texttt{trg\_emprunt\_depart}\\4 contrôles + \texttt{FOR UPDATE}};
+        \node[box]  (a3) at (7.6, 0)   {Index partiels\\1 emprunt max};
+        \node[boxg] (a4) at (11.4, 0)  {\rel{Velo} mis à jour\\\texttt{en\_utilisation}, \texttt{NULL}};
+        \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3); \draw[arr] (a3) -- (a4);
+
+        \node[tag]  at (-1.85, -1.7) {\texttt{restituer()}};
+        \node[boxg] (b1) at (0, -1.7)     {\texttt{UPDATE emprunt}\\arrivée + distance};
+        \node[box]  (b2) at (3.8, -1.7)   {\texttt{trg\_emprunt\_arrivee}\\+ km, $-$ batterie};
+        \node[box]  (b3) at (7.6, -1.7)   {\texttt{trg\_velo\_capacite}\\\texttt{FOR UPDATE} station};
+        \node[boxg] (b4) at (11.4, -1.7)  {Validation ou \texttt{ROLLBACK}\\si station pleine};
+        \draw[arr] (b1) -- (b2); \draw[arr] (b2) -- (b3); \draw[arr] (b3) -- (b4);
+    \end{tikzpicture}%
+    }
+\end{frame}
+
+% ============================================================================
+% SLIDE 4 : REQUÊTES, DONNÉES & TESTS
+% ============================================================================
+\begin{frame}[t]{3. Requêtes SQL, données et tests}
+    \vspace{0.35cm}
+    \begin{columns}[T]
+        \column{0.52\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} 37 fonctions SQL}\\[3pt]
+            {\footnotesize\color{muted} 12 consultations $\cdot$ 6 stats $\cdot$ 19 mises à jour}
+            \vspace{0.45cm}
+
+            \normalsize
+            \begin{itemize}\setlength\itemsep{13pt}
+                \item \texttt{RANK() OVER} -- Top 3 / commune
+                \item \texttt{LEFT JOIN} + \texttt{FILTER} -- stats vélo
+                \item \rel{Distance} + GPS (Haversine $+25\,\%$)
+                \item Historique gardé (résiliation / anonyme)
+            \end{itemize}
+
+        \column{0.42\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Jeu de données (\texttt{insert.sql})}\\[10pt]
+            \small
+            \begin{tabular}{@{}lr@{\hspace{1.6em}}lr@{}}
+                \toprule
+                Stations  & \textbf{40}  & Vélos         & \textbf{86} \\
+                Adhérents & \textbf{58}  & Emprunts      & \textbf{426} \\
+                Distances & \textbf{368} & Interventions & \textbf{69} \\
+                \bottomrule
+            \end{tabular}
+
+            \vspace{0.85cm}
+            {\normalsize\bfseries\color{enseirbblue} Tests (\texttt{demo.sql})}\\[8pt]
+            \normalsize
+            \textbf{40 scénarios} (\texttt{BEGIN ... ROLLBACK})\\
+            + \textbf{15 exemples} de requêtes
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 5 : PERFORMANCES
+% ============================================================================
+\begin{frame}[t]{4. Performances}
+    \vspace{0.25cm}
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Indexation (arbres B+)}\\[14pt]
+
+            \centering
+            \resizebox{0.92\linewidth}{!}{%
+            \begin{tikzpicture}[
+                bnode/.style={draw=slate, fill=white, thick, font=\scriptsize\ttfamily, minimum height=0.52cm, inner sep=4pt},
+                pg/.style={draw=slate!70, fill=white, font=\tiny, minimum width=1.05cm, minimum height=0.55cm, align=center},
+                act/.style={draw=slate, fill=black!12, thick, font=\tiny\bfseries, minimum width=1.05cm, minimum height=0.55cm, align=center},
+                arr/.style={-{Stealth[length=1.8mm]}, thick, draw=slate}
+            ]
+                \node[bnode] (r)  at (3.3, 2.35) {V0581 \textbar{} V0588};
+                \node[bnode] (f1) at (1.7, 1.42) {V0581 \textbar{} V0582};
+                \node[bnode] (f2) at (4.9, 1.42) {V0588 \textbar{} V0589};
+                \draw[arr] (r.south) -- (f1.north);
+                \draw[arr] (r.south) -- (f2.north);
+                \draw[arr] (f1.east) -- (f2.west);
+
+                \node[pg]  (p1) at (0.6, 0.32) {Page 1};
+                \node[font=\scriptsize] at (1.5, 0.32) {$\cdots$};
+                \node[act] (pk) at (2.4, 0.32) {Page $k$\\actif};
+                \node[font=\scriptsize] at (3.3, 0.32) {$\cdots$};
+                \node[pg]  (pm) at (4.2, 0.32) {Page $m$};
+                \node[font=\scriptsize] at (5.1, 0.32) {$\cdots$};
+                \node[act] (pn) at (6.0, 0.32) {Page $|E|$\\actif};
+
+                \draw[arr] (f1.south) -- (pk.north);
+                \draw[arr] (f2.south) -- (pn.north);
+                \draw[{Stealth[length=1.6mm]}-{Stealth[length=1.6mm]}, dashed, draw=muted] (0.05, -0.24) -- (6.55, -0.24);
+                \node[font=\tiny, color=slate] at (3.3, -0.48) {Lecture complète : $|E|$ pages \;|\; Index partiel : \textbf{$O(1)$ page}};
+            \end{tikzpicture}%
+            }
+
+            \vspace{0.5cm}
+            \raggedright
+            \small
+            \textbf{8 index B+} sur FK et dates $\cdot$ 3FN compacte ($|R|\downarrow$)
+
+        \column{0.48\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Plans d'exécution}\\[14pt]
+
+            \centering
+            \resizebox{0.92\linewidth}{!}{%
+            \begin{tikzpicture}[
+                frame/.style={draw=linegray, fill=white, rounded corners=2pt},
+                op/.style={font=\scriptsize\bfseries, align=center},
+                reln/.style={draw=slate, fill=softgray, rounded corners=1.5pt, font=\tiny\bfseries, inner sep=2.5pt},
+                ed/.style={thick, draw=slate!80}
+            ]
+                \draw[frame] (0, 0) rectangle (3.5, 3.20);
+                \node[font=\tiny\bfseries, color=muted] at (1.75, 2.96) {Plan naïf};
+                \node[op] (p1) at (1.75, 2.48) {$\pi$};
+                \node[op] (s1) at (1.75, 1.88) {$\sigma$ \tiny\texttt{date >= J-30}};
+                \node[op] (j1) at (1.75, 1.26) {$\bowtie$};
+                \node[reln] (v1) at (0.9, 0.65) {$V$};
+                \node[reln] (e1) at (2.6, 0.65) {$E$};
+                \draw[ed] (p1) -- (s1) -- (j1); \draw[ed] (j1) -- (v1); \draw[ed] (j1) -- (e1);
+                \node[font=\tiny] at (1.75, 0.22) {Jointure sur $|E|$};
+
+                \draw[-{Stealth[length=2.2mm]}, very thick, draw=enseirbblue] (3.68, 1.62) --
+                    node[above=1pt, font=\tiny\bfseries, color=enseirbblue] {Filtrer}
+                    node[below=1pt, font=\tiny\bfseries, color=enseirbblue] {avant $\bowtie$}
+                    (4.72, 1.62);
+
+                \draw[frame] (4.9, 0) rectangle (8.7, 3.20);
+                \node[font=\tiny\bfseries, color=enseirbblue] at (6.8, 2.96) {Plan optimisé};
+                \node[op] (p2) at (6.8, 2.48) {$\pi$};
+                \node[op] (j2) at (6.8, 1.88) {$\bowtie$};
+                \node[reln] (v2) at (5.65, 1.26) {$V$};
+                \node[op] (s2) at (7.45, 1.26) {$\sigma$ \tiny\texttt{date >= J-30}};
+                \node[reln] (e2) at (7.45, 0.65) {$E$};
+                \draw[ed] (p2) -- (j2); \draw[ed] (j2) -- (v2); \draw[ed] (j2) -- (s2) -- (e2);
+                \node[font=\tiny] at (6.8, 0.22) {$|E_\sigma| \ll |E|$ avant $\bowtie$};
+            \end{tikzpicture}%
+            }
+
+            \vspace{0.5cm}
+            \raggedright
+            \small
+            \texttt{RANK() OVER} ($O(|S|\log_n |S|)$) $\cdot$ \texttt{NOT EXISTS} (hachage)
+    \end{columns}
+\end{frame}
+
+% ============================================================================
+% SLIDE 6 : INTERFACE WEB & BILAN
+% ============================================================================
+\begin{frame}[t]{5. Interface web PHP et bilan}
+    \vspace{0.3cm}
+    \centering
+    \resizebox{0.88\textwidth}{!}{%
+    \begin{tikzpicture}[
+        tier/.style={draw=slate!75, fill=white, rounded corners=2pt, thick,
+                     text width=3.4cm, minimum height=0.92cm, align=center, font=\footnotesize, inner sep=4pt},
+        tierb/.style={tier, draw=enseirbblue, fill=softgray},
+        darr/.style={{Stealth[length=2mm]}-{Stealth[length=2mm]}, thick, draw=enseirbblue}
+    ]
+        \node[tier]  (nav) at (0, 0)    {\textbf{Navigateur}\\HTML / CSS / JS};
+        \node[tierb] (php) at (5.6, 0)  {\textbf{PHP / PDO}\\sans framework};
+        \node[tier]  (pg)  at (11.6, 0) {\textbf{PostgreSQL}\\37 fonctions \& triggers};
+
+        \draw[darr] (nav.east) -- node[above=2pt, font=\scriptsize, color=muted] {HTTP} (php.west);
+        \draw[darr] (php.east) -- node[above=2pt, font=\scriptsize, color=muted] {SQL (PDO)} (pg.west);
+    \end{tikzpicture}%
+    }
+
+    \vspace{0.8cm}
+    \raggedright
+    \begin{columns}[T]
+        \column{0.48\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Interface (\texttt{make run})}\\[10pt]
+            \normalsize
+            \begin{itemize}\setlength\itemsep{10pt}
+                \item \textbf{Adhérent} : emprunt, chrono, retour
+                \item \textbf{Admin} : stats, maintenance, vélos
+            \end{itemize}
+
+        \column{0.48\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Bilan}\\[10pt]
+            \normalsize
+            \begin{itemize}\setlength\itemsep{10pt}
+                \item \textbf{Limites} : \attr{etat}, homonymes, distance
+                \item \textbf{Suite} : bornes, carte GPS
+            \end{itemize}
+    \end{columns}
+
+    \vfill
+    \centering
+    {\normalsize\color{enseirbblue} Merci pour votre attention.}
+    \vspace{0.35cm}
+\end{frame}
+
+\end{document}
