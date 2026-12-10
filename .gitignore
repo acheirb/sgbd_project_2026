@@ -22,8 +22,15 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 
-# Compilation LaTeX (le PDF final du rapport reste versionné)
+# Compilation LaTeX (rapport et slides)
+rapport/rapport.pdf
 *.aux
+*.nav
+*.snm
+*.vrb
+*.lof
+*.lot
+*.xdv
 *.bbl
 *.blg
 *.fdb_latexmk
