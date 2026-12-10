@@ -6,6 +6,12 @@ Les règles de gestion (disponibilité, batterie, capacité des stations, validi
 
 Projet du module SGBD, 2e année informatique. L'énoncé complet se trouve dans [`docs/projet_SGBD_FlotteVelo.pdf`](docs/projet_SGBD_FlotteVelo.pdf).
 
+## Voir le site en ligne (Professeur Encadrant)
+
+Le site est déployé sur le serveur de l'école : **<https://asafi001.zzz.bordeaux-inp.fr/velos/>**
+
+Aucune installation n'est nécessaire pour un premier aperçu. Choisissez un adhérent dans la liste, ou « Je suis administrateur ».
+
 ## Auteurs
 
 Achraf Safi, Reda Hasbi, Anas Rouchdi, Anas Abbarah, . Encadrant : S. Lombardy.
