@@ -17,13 +17,15 @@ try {
 }
 
 // Validité calculée par adhesion_valide() (create.sql) ; adhésions non valides en tête.
-$adherents = $pdo->query("
+// Liste filtrée par la recherche (nom, prénom, dates...).
+$adherents = rechercher($pdo, "
     SELECT id_adherent, nom, prenom, date_adhesion,
            CAST(date_adhesion + INTERVAL '1 year' AS DATE) AS date_fin,
            date_resiliation,
            adhesion_valide(id_adherent) AS valide
     FROM adherent
-    ORDER BY valide, nom, prenom")->fetchAll();
+    ORDER BY valide, nom, prenom");
+$tronque = limiter($adherents);
 
 $titre  = 'Adhésions';
 $espace = 'admin';
@@ -31,6 +33,8 @@ require 'entete.php';
 ?>
 
 <p>Résilier conserve l'adhérent et son historique ; renouveler une adhésion résiliée la réactive.</p>
+
+<?php champ_recherche(); ?>
 
 <table>
     <tr>
@@ -57,7 +61,7 @@ require 'entete.php';
                 <?php } ?>
             </td>
             <td>
-                <form method="post" action="adhesions.php">
+                <form method="post" action="<?php echo h($_SERVER['REQUEST_URI']); ?>">
                     <input type="hidden" name="id_adherent" value="<?php echo h($a['id_adherent']); ?>">
                     <button name="renouveler">Renouveler</button>
                     <?php if ($a['date_resiliation'] === null) { ?>
@@ -71,5 +75,6 @@ require 'entete.php';
         </tr>
     <?php } ?>
 </table>
+<?php if ($tronque) { note_limite(); } ?>
 
 <?php require 'pied.php'; ?>

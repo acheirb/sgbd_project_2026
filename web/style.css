@@ -10,6 +10,10 @@
     --bordure: #dde3dd;
 }
 
+html {
+    scroll-behavior: smooth;    /* défilement fluide vers les ancres et le haut de page */
+}
+
 body {
     margin: 0;
     font-family: system-ui, sans-serif;
@@ -18,7 +22,10 @@ body {
 }
 
 /* ---------- Barre de navigation ---------- */
-nav {
+nav {                           /* reste visible en haut lors du défilement */
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -59,6 +66,9 @@ main {
 }
 h1 {
     color: var(--vert);
+}
+h2, h3 {                        /* ancre non masquée par la barre fixe */
+    scroll-margin-top: 60px;
 }
 h2 {
     margin-top: 30px;
@@ -236,4 +246,63 @@ td form {                       /* formulaire intégré à une cellule */
 
 .emprunt select {               /* la liste des stations reste dans la fenêtre */
     max-width: 100%;
+}
+
+/* ---------- Onglets (consultations, statistiques) ---------- */
+.onglets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.onglets a {
+    background: white;
+    border: 1px solid var(--bordure);
+    border-radius: 6px;
+    padding: 6px 12px;
+    color: var(--vert);
+    text-decoration: none;
+    font-size: 0.95em;
+}
+.onglets a:hover {
+    background: var(--vert-clair);
+}
+.onglets a.actif {
+    background: var(--vert);
+    color: white;
+    border-color: var(--vert);
+}
+
+/* ---------- Recherche ---------- */
+form.recherche input[type=search] {
+    width: 300px;
+}
+.note {                         /* liste tronquée, résultats limités */
+    color: #616161;
+    font-style: italic;
+}
+.choix {                        /* résultats de la recherche d'adhérent */
+    padding-left: 20px;
+}
+.choix li {
+    margin: 4px 0;
+}
+.choix small {
+    color: #616161;
+    margin-left: 6px;
+}
+
+/* ---------- Retour en haut de page ---------- */
+.haut {                         /* à gauche : le panneau d'emprunt occupe la droite */
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    background: var(--vert);
+    color: white;
+    text-decoration: none;
+    padding: 8px 14px;
+    border-radius: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.haut:hover {
+    opacity: 0.85;
 }

@@ -39,13 +39,20 @@ try {
 
     // ---- Modifications ----
     if (isset($_POST['modifier_batterie'])) {
-        appeler($pdo, "SELECT modifier_batterie(?, ?)", [$_POST['reference'], $_POST['niveau']]);
-        retour("Batterie du vélo " . $_POST['reference'] . " mise à " . $_POST['niveau'] . " %.");
+        // modifier_batterie() renvoie NULL si aucun vélo ne porte cette référence.
+        if (appeler($pdo, "SELECT modifier_batterie(?, ?)", [$_POST['reference'], $_POST['niveau']]) === null) {
+            $erreur = "aucun vélo n'a la référence " . $_POST['reference'] . ".";
+        } else {
+            retour("Batterie du vélo " . $_POST['reference'] . " mise à " . $_POST['niveau'] . " %.");
+        }
     }
     if (isset($_POST['modifier_adherent'])) {
-        appeler($pdo, "SELECT modifier_adherent(?, ?, ?, ?)",
-            [$_POST['id_adherent'], $_POST['email'], $_POST['telephone'], $_POST['adresse']]);
-        retour("Coordonnées de l'adhérent modifiées.");
+        if (appeler($pdo, "SELECT modifier_adherent(?, ?, ?, ?)",
+                [$_POST['id_adherent'], $_POST['email'], $_POST['telephone'], $_POST['adresse']]) === null) {
+            $erreur = "adhérent inconnu.";
+        } else {
+            retour("Coordonnées de l'adhérent modifiées.");
+        }
     }
     if (isset($_POST['modifier_capacite'])) {
         appeler($pdo, "SELECT modifier_capacite(?, ?)", [$_POST['station'], $_POST['nb_bornes']]);
@@ -73,9 +80,22 @@ try {
 $communes  = $pdo->query("SELECT nom_commune FROM commune ORDER BY nom_commune")->fetchAll();
 $modeles   = $pdo->query("SELECT id_modele, marque, nom_modele FROM modele ORDER BY marque, nom_modele")->fetchAll();
 $stations  = $pdo->query("SELECT id_station, nom_station FROM station ORDER BY nom_station")->fetchAll();
-$velos     = $pdo->query("SELECT reference, etat FROM velo ORDER BY reference")->fetchAll();
 $velos_hs  = $pdo->query("SELECT reference FROM velo WHERE etat = 'hors_service' ORDER BY reference")->fetchAll();
-$adherents = $pdo->query("SELECT id_adherent, nom, prenom FROM adherent ORDER BY nom, prenom")->fetchAll();
+
+// Vélos et adhérents peuvent être très nombreux : pas de menu déroulant complet.
+// Les vélos sont désignés par leur référence (saisie), l'adhérent à modifier est
+// d'abord cherché par son nom (20 résultats au plus).
+$nom_adh   = trim($_GET['adh'] ?? '');
+$adherents = [];
+if ($nom_adh !== '') {
+    $requete = $pdo->prepare("SELECT id_adherent, nom, prenom, email
+                              FROM adherent
+                              WHERE nom || ' ' || prenom ILIKE ? OR prenom || ' ' || nom ILIKE ?
+                              ORDER BY nom, prenom
+                              LIMIT 20");
+    $requete->execute(['%' . $nom_adh . '%', '%' . $nom_adh . '%']);
+    $adherents = $requete->fetchAll();
+}
 
 $titre  = 'Gestion';
 $espace = 'admin';
@@ -158,30 +178,37 @@ require 'entete.php';
 
 <h3>Niveau de batterie d'un vélo</h3>
 <form method="post" action="gestion.php">
-    Vélo :
-    <select name="reference">
-        <?php foreach ($velos as $v) { ?>
-            <option value="<?php echo h($v['reference']); ?>"><?php echo h($v['reference'] . ' (' . $v['etat'] . ')'); ?></option>
-        <?php } ?>
-    </select>
+    Référence du vélo : <input type="text" name="reference" maxlength="10" size="10" required>
     Niveau (%) : <input type="number" name="niveau" min="0" max="100" required>
     <button name="modifier_batterie">Modifier</button>
 </form>
 
-<h3>Coordonnées d'un adhérent</h3>
-<form method="post" action="gestion.php">
-    Adhérent :
-    <select name="id_adherent">
-        <?php foreach ($adherents as $a) { ?>
-            <option value="<?php echo h($a['id_adherent']); ?>"><?php echo h($a['nom'] . ' ' . $a['prenom']); ?></option>
-        <?php } ?>
-    </select>
-    Email : <input type="email" name="email">
-    Téléphone : <input type="text" name="telephone">
-    Adresse : <input type="text" name="adresse">
-    <button name="modifier_adherent">Modifier</button>
+<h3 id="coordonnees">Coordonnées d'un adhérent</h3>
+<form method="get" action="gestion.php#coordonnees">
+    Chercher l'adhérent : <input type="search" name="adh" placeholder="Nom ou prénom"
+                                 value="<?php echo h($nom_adh); ?>" required>
+    <button>Rechercher</button>
 </form>
-<p>Un champ laissé vide reste inchangé.</p>
+<?php if ($nom_adh !== '' && count($adherents) == 0) { ?>
+    <p>Aucun adhérent trouvé.</p>
+<?php } elseif (count($adherents) > 0) { ?>
+    <form method="post" action="gestion.php?adh=<?php echo h(urlencode($nom_adh)); ?>#coordonnees">
+        Adhérent :
+        <select name="id_adherent">
+            <?php foreach ($adherents as $a) { ?>
+                <option value="<?php echo h($a['id_adherent']); ?>">
+                    <?php echo h($a['nom'] . ' ' . $a['prenom'] . ' (' . $a['email'] . ')'); ?>
+                </option>
+            <?php } ?>
+        </select>
+        Email : <input type="email" name="email">
+        Téléphone : <input type="text" name="telephone">
+        Adresse : <input type="text" name="adresse">
+        <button name="modifier_adherent">Modifier</button>
+    </form>
+    <p>Un champ laissé vide reste inchangé.<?php if (count($adherents) == 20) { ?>
+        20 premiers résultats : précisez le nom si besoin.<?php } ?></p>
+<?php } ?>
 
 <h3>Capacité d'une station</h3>
 <form method="post" action="gestion.php">
@@ -198,12 +225,7 @@ require 'entete.php';
 
 <h3>Mettre un vélo hors service</h3>
 <form method="post" action="gestion.php">
-    Vélo :
-    <select name="reference">
-        <?php foreach ($velos as $v) { ?>
-            <option value="<?php echo h($v['reference']); ?>"><?php echo h($v['reference'] . ' (' . $v['etat'] . ')'); ?></option>
-        <?php } ?>
-    </select>
+    Référence du vélo : <input type="text" name="reference" maxlength="10" size="10" required>
     <button name="hors_service">Mettre hors service</button>
 </form>
 
@@ -234,11 +256,7 @@ require 'entete.php';
 utiliser « Mettre hors service ». Les adhérents ne sont pas supprimés : leur adhésion
 se résilie depuis la page <a href="adhesions.php">Adhésions</a>.</p>
 <form method="post" action="gestion.php">
-    <select name="reference">
-        <?php foreach ($velos as $v) { ?>
-            <option value="<?php echo h($v['reference']); ?>"><?php echo h($v['reference'] . ' (' . $v['etat'] . ')'); ?></option>
-        <?php } ?>
-    </select>
+    Référence du vélo : <input type="text" name="reference" maxlength="10" size="10" required>
     <button name="supprimer_velo" class="danger" onclick="return confirm('Supprimer ce vélo ?');">Supprimer</button>
 </form>
 <p>Sans historique : supprimé. Avec historique : retiré du service (hors service, sans station).

@@ -3,6 +3,8 @@
 #   make            -> affiche l'aide
 #   make run        -> config + base + serveur web (tout en un)
 #
+#   make deploy     -> envoie le site sur zzz (https://LOGIN.zzz.bordeaux-inp.fr/velos/)
+#
 # Variables modifiables :  make run DB_USER=moi DB_PASS=secret PORT=9000
 
 DB_HOST ?= localhost
@@ -12,6 +14,11 @@ DB_USER ?= $(USER)
 DB_PASS ?=
 PORT    ?= 8000
 
+# Déploiement sur zzz (TD PHP : fichiers dans data/www, lisibles par tous)
+ZZZ_USER ?= $(USER)
+ZZZ_HOST ?= zzz.bordeaux-inp.fr
+ZZZ_DIR  ?= velos
+
 export PGHOST     = $(DB_HOST)
 export PGPORT     = $(DB_PORT)
 export PGUSER     = $(DB_USER)
@@ -19,7 +26,7 @@ export PGPASSWORD = $(DB_PASS)
 
 PSQL = psql -v ON_ERROR_STOP=1 -q -d $(DB_NAME)
 
-.PHONY: help run config createdb db reset serve clean
+.PHONY: help run config createdb db reset serve clean deploy db-zzz
 
 help:
 	@echo "make run      : config + base + serveur web"
@@ -28,6 +35,8 @@ help:
 	@echo "make db       : drop + create + insert + fonctions (consult, stats, update)"
 	@echo "make serve    : lance le site sur http://localhost:$(PORT)"
 	@echo "make clean    : supprime web/config.php"
+	@echo "make db-zzz   : (re)charge la base $(USER) sur $(ZZZ_HOST)"
+	@echo "make deploy   : envoie web/ sur $(ZZZ_HOST) dans data/www/$(ZZZ_DIR)"
 
 run: config db serve
 
@@ -58,3 +67,23 @@ serve: config
 
 clean:
 	rm -f web/config.php
+
+# Base utilisée par le site sur zzz : base <login> sur zzz
+db-zzz:
+	$(MAKE) db DB_HOST=$(ZZZ_HOST) DB_NAME=$(ZZZ_USER) DB_USER=$(ZZZ_USER)
+
+# Envoi du site par sftp (mot de passe zzz demandé)
+# config.php doit pointer vers host=localhost, dbname=<login> (comme connect_pg.php du TD)
+deploy: config
+	chmod 644 web/*
+	printf '%s\n' \
+		'-mkdir data/www' \
+		'-mkdir data/www/$(ZZZ_DIR)' \
+		'cd data/www/$(ZZZ_DIR)' \
+		'lcd web' \
+		'put -p *.php' \
+		'put -p *.css' \
+		'chmod 644 *' \
+		'ls -l' \
+	| sftp $(ZZZ_USER)@$(ZZZ_HOST)
+	@echo "Site : https://$(ZZZ_USER).zzz.bordeaux-inp.fr/$(ZZZ_DIR)/"
