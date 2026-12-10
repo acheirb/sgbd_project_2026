@@ -28,7 +28,7 @@
 % ---------- Thème minimaliste ----------
 \usetheme{default}
 \setbeamertemplate{navigation symbols}{}
-\setbeamersize{text margin left=0.85cm, text margin right=0.85cm}
+\setbeamersize{text margin left=0.95cm, text margin right=0.95cm}
 
 \setbeamercolor{normal text}{fg=slate, bg=white}
 \setbeamercolor{structure}{fg=enseirbblue}
@@ -39,11 +39,11 @@
 
 % Titre de slide sobre + filet fin
 \setbeamertemplate{frametitle}{%
-    \vspace{0.28cm}%
+    \vspace{0.32cm}%
     \insertframetitle%
     \par\vspace{0.12cm}%
     {\color{enseirbblue}\hrule height 0.8pt}%
-    \vspace{0.12cm}%
+    \vspace{0.18cm}%
 }
 
 % Pied de page discret (absent sur la page de titre)
@@ -51,7 +51,7 @@
     \ifnum\insertframenumber>1%
         \leavevmode%
         \hbox{%
-            \begin{beamercolorbox}[wd=\paperwidth, ht=0.52cm, dp=0.2cm, leftskip=0.85cm, rightskip=0.85cm]{normal text}%
+            \begin{beamercolorbox}[wd=\paperwidth, ht=0.52cm, dp=0.2cm, leftskip=0.95cm, rightskip=0.95cm]{normal text}%
                 {\color{linegray}\hrule height 0.4pt}\vspace{0.08cm}%
                 \scriptsize\color{muted}%
                 ENSEIRB-MATMECA \quad|\quad Projet SGBD -- Flotte de vélos électriques%
@@ -132,14 +132,14 @@
 \end{frame}
 
 % ============================================================================
-% SLIDE 2 : MODÉLISATION & SCHÉMA RELATIONNEL
+% SLIDE 2 : MODÉLISATION
 % ============================================================================
-\begin{frame}[t]{1. Modélisation et schéma relationnel (3FN)}
-    \vspace{0.15cm}
+\begin{frame}[t]{1. Modélisation (3FN)}
+    \vspace{0.2cm}
     \begin{columns}[c]
-        \column{0.59\textwidth}
+        \column{0.60\textwidth}
             \centering
-            \resizebox{\linewidth}{!}{%
+            \resizebox{0.97\linewidth}{!}{%
             \begin{tikzpicture}[
                 fk/.style={-{Stealth[length=2mm]}, thick, draw=enseirbblue!85},
                 fkn/.style={fk, dashed},
@@ -174,125 +174,116 @@
                 \draw[fk]  ([xshift=-6.5mm]dist.north) -- node[lab, left]  {a} ([xshift=-6.5mm]station.south);
                 \draw[fk]  ([xshift=6.5mm]dist.north)  -- node[lab, right] {b} ([xshift=6.5mm]station.south);
             \end{tikzpicture}%
-            }
-            \vspace{4pt}
-            {\scriptsize\color{muted} 8 tables \;$\cdot$\; flèche pleine : FK \texttt{NOT NULL} \;$\cdot$\; pointillés : peut être \texttt{NULL}}
+            }\par\vspace{5pt}
+            {\scriptsize\color{muted} 8 tables \;$\cdot$\; plein : \texttt{NOT NULL} \;$\cdot$\; pointillés : peut être \texttt{NULL}}
 
-        \column{0.38\textwidth}
-            \small
-            \begin{itemize}\setlength\itemsep{7pt}
-                \item \textbf{\rel{Emprunt} en entité} : permet plusieurs trajets sur le même vélo + 2 liens vers \rel{Station}.
-                \item \textbf{3FN} : \rel{Modele} et \rel{Commune} séparés ; GPS séparé en \attr{latitude} et \attr{longitude}.
-                \item \textbf{\rel{Distance}} : stockée une seule fois par paire ($\attr{station\_a} < \attr{station\_b}$).
-                \item \textbf{Règles métier} : batterie $\ge 20\,\%$ ($-2\,\%$/km), adhésion 1 an (+ résiliation), historique gardé.
+        \column{0.36\textwidth}
+            \normalsize
+            \begin{itemize}\setlength\itemsep{15pt}
+                \item \textbf{\rel{Emprunt}} en entité
+                \item \textbf{3FN} : \rel{Modele}, \rel{Commune}, GPS (\attr{lat}, \attr{lon})
+                \item \textbf{\rel{Distance}} : $\attr{station\_a} < \attr{station\_b}$
+                \item Batterie $\ge 20\,\%$ · adhésion 1 an
             \end{itemize}
     \end{columns}
 \end{frame}
 
 % ============================================================================
-% SLIDE 3 : INTÉGRITÉ & CONCURRENCE EN BASE
+% SLIDE 3 : INTÉGRITÉ EN BASE
 % ============================================================================
-\begin{frame}[t]{2. Intégrité métier et concurrence sous PostgreSQL}
-    \vspace{0.05cm}
-    \footnotesize
-    \begin{tabular}{@{}l l >{\raggedright\arraybackslash}p{6.0cm}@{}}
-        \toprule
-        \textbf{Mécanisme} & \textbf{Portée} & \textbf{Règles garanties} \\
-        \midrule
-        \texttt{CHECK} / \texttt{UNIQUE} & Une ligne & \attr{etat} $\leftrightarrow$ \attr{id\_station}, date/station d'arrivée ensemble, email unique, batterie $\in [0, 100]$. \\[3pt]
-        \textbf{2 index partiels} & \texttt{arrivee IS NULL} & Au plus \textbf{1 emprunt en cours} par vélo et par adhérent. \\[3pt]
-        \textbf{5 triggers PL/pgSQL} & Plusieurs tables + \texttt{FOR UPDATE} & Disponibilité, batterie $\ge 20\,\%$, adhésion, capacité \attr{nb\_bornes}, MAJ de \rel{Velo}. \\
-        \bottomrule
-    \end{tabular}
+\begin{frame}[t]{2. Intégrité et concurrence en base}
+    \vspace{0.25cm}
+    \begin{columns}[T]
+        \column{0.32\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} \texttt{CHECK} / \texttt{UNIQUE}}\\[4pt]
+            {\footnotesize\color{muted} Une ligne (\attr{etat}, batterie, email)}
+        \column{0.34\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} 2 index partiels}\\[4pt]
+            {\footnotesize\color{muted} 1 emprunt en cours max}
+        \column{0.34\textwidth}
+            \centering
+            {\normalsize\bfseries\color{enseirbblue} 5 triggers + \texttt{FOR UPDATE}}\\[4pt]
+            {\footnotesize\color{muted} Capacité, contrôles, MAJ auto}
+    \end{columns}
 
-    \vspace{0.32cm}
+    \vspace{1.0cm}
     \centering
-    \resizebox{0.94\textwidth}{!}{%
+    \resizebox{0.93\textwidth}{!}{%
     \begin{tikzpicture}[
         box/.style={draw=slate!75, fill=white, rounded corners=2pt, thick,
-                    text width=3.05cm, minimum height=0.84cm, align=center, font=\scriptsize, inner sep=3pt},
+                    text width=3.0cm, minimum height=0.95cm, align=center, font=\scriptsize, inner sep=3pt},
         boxg/.style={box, fill=softgray},
         arr/.style={-{Stealth[length=2mm]}, thick, draw=enseirbblue},
         tag/.style={font=\footnotesize\bfseries, text=enseirbblue, anchor=east}
     ]
         \node[tag]  at (-1.85, 0) {\texttt{emprunter()}};
         \node[boxg] (a1) at (0, 0)     {\texttt{INSERT emprunt}};
-        \node[box]  (a2) at (3.85, 0)  {\texttt{trg\_emprunt\_depart}\\4 contrôles + \texttt{FOR UPDATE}};
-        \node[box]  (a3) at (7.70, 0)  {Index partiels\\1 emprunt max};
-        \node[boxg] (a4) at (11.55, 0) {\rel{Velo} mis à jour\\\texttt{en\_utilisation}, \texttt{NULL}};
+        \node[box]  (a2) at (3.8, 0)   {\texttt{trg\_emprunt\_depart}\\4 contrôles + \texttt{FOR UPDATE}};
+        \node[box]  (a3) at (7.6, 0)   {Index partiels\\1 emprunt max};
+        \node[boxg] (a4) at (11.4, 0)  {\rel{Velo} mis à jour\\\texttt{en\_utilisation}, \texttt{NULL}};
         \draw[arr] (a1) -- (a2); \draw[arr] (a2) -- (a3); \draw[arr] (a3) -- (a4);
 
-        \node[tag]  at (-1.85, -1.35) {\texttt{restituer()}};
-        \node[boxg] (b1) at (0, -1.35)     {\texttt{UPDATE emprunt}\\arrivée + distance};
-        \node[box]  (b2) at (3.85, -1.35)  {\texttt{trg\_emprunt\_arrivee}\\+ km, $-$ batterie};
-        \node[box]  (b3) at (7.70, -1.35)  {\texttt{trg\_velo\_capacite}\\\texttt{FOR UPDATE} station};
-        \node[boxg] (b4) at (11.55, -1.35) {Validation / Annulation\\si station pleine};
+        \node[tag]  at (-1.85, -1.7) {\texttt{restituer()}};
+        \node[boxg] (b1) at (0, -1.7)     {\texttt{UPDATE emprunt}\\arrivée + distance};
+        \node[box]  (b2) at (3.8, -1.7)   {\texttt{trg\_emprunt\_arrivee}\\+ km, $-$ batterie};
+        \node[box]  (b3) at (7.6, -1.7)   {\texttt{trg\_velo\_capacite}\\\texttt{FOR UPDATE} station};
+        \node[boxg] (b4) at (11.4, -1.7)  {Validation ou \texttt{ROLLBACK}\\si station pleine};
         \draw[arr] (b1) -- (b2); \draw[arr] (b2) -- (b3); \draw[arr] (b3) -- (b4);
     \end{tikzpicture}%
     }
-
-    \vspace{0.28cm}
-    \raggedright
-    \footnotesize\color{muted}%
-    \textbf{\color{enseirbblue}Concurrence :} deux retours en même temps sur la dernière borne sont traités l'un après l'autre grâce à \texttt{FOR UPDATE} sur \rel{Station} ; le second est refusé et annulé (\texttt{ROLLBACK}).
 \end{frame}
 
 % ============================================================================
-% SLIDE 4 : FONCTIONS SQL, DONNÉES & TESTS
+% SLIDE 4 : REQUÊTES, DONNÉES & TESTS
 % ============================================================================
-\begin{frame}[t]{3. Fonctions SQL, jeu de données et tests}
-    \vspace{0.08cm}
+\begin{frame}[t]{3. Requêtes SQL, données et tests}
+    \vspace{0.35cm}
     \begin{columns}[T]
-        \column{0.55\textwidth}
-            {\normalsize\bfseries\color{enseirbblue} 37 fonctions SQL enregistrées en base}\\[2pt]
-            {\footnotesize\color{muted} \texttt{consult.sql} (12) \;$\cdot$\; \texttt{stats.sql} (6) \;$\cdot$\; \texttt{update.sql} (19)}
-            \vspace{0.25cm}
+        \column{0.52\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} 37 fonctions SQL}\\[3pt]
+            {\footnotesize\color{muted} 12 consultations $\cdot$ 6 stats $\cdot$ 19 mises à jour}
+            \vspace{0.45cm}
 
-            \footnotesize
-            \begin{itemize}\setlength\itemsep{8pt}
-                \item \textbf{Top 3 par commune} : \texttt{RANK() OVER (PARTITION BY ...)} sur 30~j (égalités gardées).
-                \item \textbf{Stats par vélo} : \texttt{LEFT JOIN} (garde les vélos à 0) + \texttt{COUNT(...) FILTER}.
-                \item \textbf{Calcul de distance} : lue dans \rel{Distance}, sinon estimée par GPS (Haversine $+25\,\%$).
-                \item \textbf{Historique gardé} : résiliation, anonymisation ou passage \attr{hors\_service}.
+            \normalsize
+            \begin{itemize}\setlength\itemsep{13pt}
+                \item \texttt{RANK() OVER} -- Top 3 / commune
+                \item \texttt{LEFT JOIN} + \texttt{FILTER} -- stats vélo
+                \item \rel{Distance} + GPS (Haversine $+25\,\%$)
+                \item Historique gardé (résiliation / anonyme)
             \end{itemize}
 
-        \column{0.41\textwidth}
-            {\normalsize\bfseries\color{enseirbblue} Jeu de données (\texttt{insert.sql})}\\[4pt]
-            \footnotesize
-            Bordeaux Métropole, dates relatives (\texttt{CURRENT\_DATE}) :\\[6pt]
+        \column{0.42\textwidth}
+            {\normalsize\bfseries\color{enseirbblue} Jeu de données (\texttt{insert.sql})}\\[10pt]
+            \small
             \begin{tabular}{@{}lr@{\hspace{1.6em}}lr@{}}
                 \toprule
-                Communes  & \textbf{14}  & Vélos         & \textbf{86} \\
-                Stations  & \textbf{40}  & Adhérents     & \textbf{58} \\
-                Distances & \textbf{368} & Emprunts      & \textbf{426} \\
-                Modèles   & \textbf{6}   & Interventions & \textbf{69} \\
+                Stations  & \textbf{40}  & Vélos         & \textbf{86} \\
+                Adhérents & \textbf{58}  & Emprunts      & \textbf{426} \\
+                Distances & \textbf{368} & Interventions & \textbf{69} \\
                 \bottomrule
             \end{tabular}
 
-            \vspace{0.32cm}
-            {\normalsize\bfseries\color{enseirbblue} Tests (\texttt{demo.sql})}\\[5pt]
-            \footnotesize
-            \begin{itemize}\setlength\itemsep{5pt}
-                \item \textbf{40 scénarios de test} isolés en \texttt{BEGIN ... ROLLBACK} + \textbf{15 exemples}.
-                \item Cas limites : batterie 19/20\,\%, stations pleines, doublons, résiliation.
-            \end{itemize}
+            \vspace{0.85cm}
+            {\normalsize\bfseries\color{enseirbblue} Tests (\texttt{demo.sql})}\\[8pt]
+            \normalsize
+            \textbf{40 scénarios} (\texttt{BEGIN ... ROLLBACK})\\
+            + \textbf{15 exemples} de requêtes
     \end{columns}
 \end{frame}
 
 % ============================================================================
-% SLIDE 5 : PERFORMANCES & CHOIX ALGORITHMIQUES
+% SLIDE 5 : PERFORMANCES
 % ============================================================================
-\begin{frame}[t]{4. Performances et choix algorithmiques}
-    \footnotesize\color{muted} Complexité SGBD mesurée en pages mémoire lues ($|R|$ pages, $T_R$ tuples/page).
-    \vspace{0.18cm}
-
+\begin{frame}[t]{4. Performances}
+    \vspace{0.25cm}
     \begin{columns}[T]
-        % --- Gauche : Indexation B+ ---
         \column{0.48\textwidth}
-            {\small\bfseries\color{enseirbblue} Indexation (arbres B+)}\\[6pt]
+            {\normalsize\bfseries\color{enseirbblue} Indexation (arbres B+)}\\[14pt]
 
             \centering
-            \resizebox{0.88\linewidth}{!}{%
+            \resizebox{0.92\linewidth}{!}{%
             \begin{tikzpicture}[
                 bnode/.style={draw=slate, fill=white, thick, font=\scriptsize\ttfamily, minimum height=0.52cm, inner sep=4pt},
                 pg/.style={draw=slate!70, fill=white, font=\tiny, minimum width=1.05cm, minimum height=0.55cm, align=center},
@@ -321,20 +312,16 @@
             \end{tikzpicture}%
             }
 
-            \vspace{0.16cm}
+            \vspace{0.5cm}
             \raggedright
-            \footnotesize
-            \begin{itemize}\setlength\itemsep{5pt}
-                \item \textbf{8 index B+} sur les FK et dates (périodes 7/30~j).
-                \item \textbf{Tables plus compactes (3FN)} ($T_R \uparrow \;\Rightarrow\; |R| \downarrow$) et \rel{Distance} divisée par 2.
-            \end{itemize}
+            \small
+            \textbf{8 index B+} sur FK et dates $\cdot$ 3FN compacte ($|R|\downarrow$)
 
-        % --- Droite : Plans d'exécution ---
         \column{0.48\textwidth}
-            {\small\bfseries\color{enseirbblue} Optimisation des requêtes}\\[6pt]
+            {\normalsize\bfseries\color{enseirbblue} Plans d'exécution}\\[14pt]
 
             \centering
-            \resizebox{0.88\linewidth}{!}{%
+            \resizebox{0.92\linewidth}{!}{%
             \begin{tikzpicture}[
                 frame/.style={draw=linegray, fill=white, rounded corners=2pt},
                 op/.style={font=\scriptsize\bfseries, align=center},
@@ -368,24 +355,20 @@
             \end{tikzpicture}%
             }
 
-            \vspace{0.20cm}
+            \vspace{0.5cm}
             \raggedright
-            \footnotesize
-            \begin{itemize}\setlength\itemsep{6pt}
-                \item Filtrer \rel{Emprunt} avant $\bowtie$ réduit fortement le coût du tri-fusion.
-                \item \texttt{RANK() OVER} en $O(|S|\log_n |S|)$ et \texttt{NOT EXISTS} par hachage.
-            \end{itemize}
+            \small
+            \texttt{RANK() OVER} ($O(|S|\log_n |S|)$) $\cdot$ \texttt{NOT EXISTS} (hachage)
     \end{columns}
 \end{frame}
 
 % ============================================================================
-% SLIDE 6 : INTERFACE WEB, DÉMO & BILAN
+% SLIDE 6 : INTERFACE WEB & BILAN
 % ============================================================================
 \begin{frame}[t]{5. Interface web PHP et bilan}
-    \vspace{0.02cm}
-    % Schéma simple d'architecture PHP / PDO / PostgreSQL
+    \vspace{0.3cm}
     \centering
-    \resizebox{0.92\textwidth}{!}{%
+    \resizebox{0.88\textwidth}{!}{%
     \begin{tikzpicture}[
         tier/.style={draw=slate!75, fill=white, rounded corners=2pt, thick,
                      text width=3.4cm, minimum height=0.92cm, align=center, font=\footnotesize, inner sep=4pt},
@@ -400,35 +383,31 @@
         \draw[darr] (php.east) -- node[above=2pt, font=\scriptsize, color=muted] {SQL (PDO)} (pg.west);
     \end{tikzpicture}%
     }
-    \vspace{3pt}
 
-    {\scriptsize\color{muted} Toute la logique reste dans la base \;$\cdot$\; requêtes préparées (anti-SQLi) \;$\cdot$\; protection XSS}
-
-    \vspace{0.26cm}
+    \vspace{0.8cm}
     \raggedright
     \begin{columns}[T]
         \column{0.48\textwidth}
-            {\normalsize\bfseries\color{enseirbblue} Fonctionnalités (\texttt{make run})}\\[5pt]
-            \footnotesize
-            \begin{enumerate}\setlength\itemsep{6pt}
-                \item \textbf{Espace adhérent} : emprunt ($\ge 20\,\%$), chrono, retour (+ km, $-2\,\%$/km).
-                \item \textbf{Contrôles en base} : refus affiché si station pleine, batterie faible ou résilié.
-                \item \textbf{Espace admin} : statistiques, maintenance et déplacement de vélos.
-            \end{enumerate}
+            {\normalsize\bfseries\color{enseirbblue} Interface (\texttt{make run})}\\[10pt]
+            \normalsize
+            \begin{itemize}\setlength\itemsep{10pt}
+                \item \textbf{Adhérent} : emprunt, chrono, retour
+                \item \textbf{Admin} : stats, maintenance, vélos
+            \end{itemize}
 
         \column{0.48\textwidth}
-            {\normalsize\bfseries\color{enseirbblue} Limites et évolutions}\\[5pt]
-            \footnotesize
-            \begin{itemize}\setlength\itemsep{6pt}
-                \item \textbf{Limites} : \attr{etat} en partie dupliqué avec l'emprunt en cours, recherche par nom/prénom (homonymes), distance $\neq$ trajet réel.
-                \item \textbf{Évolutions} : gestion borne par borne, historique des adhésions, carte GPS.
+            {\normalsize\bfseries\color{enseirbblue} Bilan}\\[10pt]
+            \normalsize
+            \begin{itemize}\setlength\itemsep{10pt}
+                \item \textbf{Limites} : \attr{etat}, homonymes, distance
+                \item \textbf{Suite} : bornes, carte GPS
             \end{itemize}
     \end{columns}
 
     \vfill
     \centering
     {\normalsize\color{enseirbblue} Merci pour votre attention.}
-    \vspace{0.18cm}
+    \vspace{0.35cm}
 \end{frame}
 
 \end{document}
