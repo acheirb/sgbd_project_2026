@@ -25,7 +25,7 @@ help:
 	@echo "make run      : config + base + serveur web"
 	@echo "make config   : crée web/config.php à partir des variables DB_*"
 	@echo "make createdb : crée la base $(DB_NAME) si elle n'existe pas"
-	@echo "make db       : drop + create + insert + fonctions (consult.sql)"
+	@echo "make db       : drop + create + insert + fonctions (consult, stats, update)"
 	@echo "make serve    : lance le site sur http://localhost:$(PORT)"
 	@echo "make clean    : supprime web/config.php"
 
@@ -47,6 +47,8 @@ db: createdb
 	$(PSQL) -f sql/create.sql
 	$(PSQL) -f sql/insert.sql
 	$(PSQL) -f sql/consult.sql
+	$(PSQL) -f sql/stats.sql
+	$(PSQL) -f sql/update.sql
 
 reset: db
 

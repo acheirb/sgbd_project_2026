@@ -16,7 +16,7 @@ RETURNS TABLE (reference VARCHAR, emprunts_total BIGINT, emprunts_30j BIGINT, ad
 $$ LANGUAGE SQL;
 
 -- Distance totale et moyenne par vélo sur la semaine (ISO, du lundi au dimanche) contenant p_date
-CREATE OR REPLACE FUNCTION velo_2(p_date DATE)
+CREATE OR REPLACE FUNCTION distances_semaine(p_date DATE)
 RETURNS TABLE (reference VARCHAR, distance_totale NUMERIC, distance_moyenne NUMERIC) AS $$
     SELECT v.reference, ROUND(SUM(emp.distance_parcourue), 2), ROUND(AVG(emp.distance_parcourue), 2)
     FROM velo v

@@ -199,4 +199,213 @@ SELECT valide AS apres FROM adhesion('Chevalier', 'Maël');
 ROLLBACK;
 
 \echo
+\echo '=========================================================================='
+\echo ' F. DISTANCES ENTRE STATIONS  (distance_entre)'
+\echo '=========================================================================='
+
+\echo
+\echo '--- F1. Paire présente dans la table distance, dans les deux sens'
+\echo 'ATTENDU : 1.80 dans les deux sens ; 0.00 pour une même station'
+SELECT distance_entre(1, 2) AS d_1_2, distance_entre(2, 1) AS d_2_1, distance_entre(1, 1) AS d_1_1;
+
+\echo
+\echo '--- F2. Paires absentes de la table distance (stations éloignées)'
+\echo 'ATTENDU : table_distance vide (NULL), estimation_gps renseignée (Haversine +25 %)'
+SELECT a.id_station AS station_a, b.id_station AS station_b,
+       (SELECT d.distance_km FROM distance d
+        WHERE d.station_a = a.id_station AND d.station_b = b.id_station) AS table_distance,
+       distance_entre(a.id_station, b.id_station) AS estimation_gps
+FROM station a
+JOIN station b ON a.id_station < b.id_station
+WHERE NOT EXISTS (SELECT 1 FROM distance d WHERE d.station_a = a.id_station AND d.station_b = b.id_station)
+ORDER BY a.id_station, b.id_station
+LIMIT 3;
+
+\echo
+\echo '--- F3. Station inexistante'
+\echo 'ATTENDU : NULL'
+SELECT distance_entre(1, 9999) AS distance;
+
+\echo
+\echo '--- F4. Restitution de V0031 (départ station 1) dans une station sans distance enregistrée'
+\echo 'ATTENDU : distance_parcourue non NULL (estimation GPS) au lieu de NULL'
+BEGIN;
+SELECT restituer('V0031', b.id_station) AS id_emprunt
+FROM station b
+WHERE b.id_station <> 1
+  AND NOT EXISTS (SELECT 1 FROM distance d WHERE d.station_a = 1 AND d.station_b = b.id_station)
+  AND (SELECT COUNT(*) FROM velo v WHERE v.id_station = b.id_station) < b.nb_bornes
+ORDER BY b.id_station
+LIMIT 1;
+SELECT id_emprunt, id_station_arrivee, distance_parcourue FROM emprunt
+WHERE reference = 'V0031' ORDER BY id_emprunt DESC LIMIT 1;
+ROLLBACK;
+
+\echo
+\echo '=========================================================================='
+\echo ' G. AJOUTS, MODIFICATIONS ET SUPPRESSIONS'
+\echo '=========================================================================='
+
+\echo
+\echo '--- G1. Inscrire un adhérent puis le supprimer (aucun historique)'
+\echo 'ATTENDU : un id_adherent, puis « supprimé »'
+BEGIN;
+SELECT ajouter_adherent('Test', 'Alice', '1 rue du Test', 'alice.test@example.org', '0600000000', 'Talence') AS id_adherent;
+SELECT supprimer_adherent(id_adherent) AS resultat FROM adherent WHERE email = 'alice.test@example.org';
+ROLLBACK;
+
+\echo
+\echo '--- G2. Inscrire un adhérent dans une commune inconnue'
+\echo 'ATTENDU : ERREUR « Commune Atlantis inconnue »'
+BEGIN;
+SELECT ajouter_adherent('Test', 'Bob', '1 rue du Test', 'bob.test@example.org', '0600000001', 'Atlantis');
+ROLLBACK;
+
+\echo
+\echo '--- G3. Supprimer un adhérent ayant un historique (et aucun emprunt en cours)'
+\echo 'ATTENDU : « anonymisé » ; nom/prénom/email anonymisés, emprunts conservés'
+BEGIN;
+SELECT supprimer_adherent(t.id_adherent) AS resultat, t.id_adherent
+FROM (SELECT DISTINCT e.id_adherent FROM emprunt e
+      WHERE e.id_adherent NOT IN (SELECT id_adherent FROM emprunt WHERE date_heure_arrivee IS NULL)
+      ORDER BY e.id_adherent LIMIT 1) t;
+SELECT a.id_adherent, a.nom, a.prenom, a.email,
+       (SELECT COUNT(*) FROM emprunt e WHERE e.id_adherent = a.id_adherent) AS nb_emprunts
+FROM adherent a WHERE a.nom = 'Anonyme' ORDER BY a.id_adherent LIMIT 1;
+ROLLBACK;
+
+\echo
+\echo '--- G4. Supprimer l''adhérent 5 (emprunt en cours avec V0031)'
+\echo 'ATTENDU : ERREUR « L''adhérent 5 a un emprunt en cours »'
+BEGIN;
+SELECT supprimer_adherent(5);
+ROLLBACK;
+
+\echo
+\echo '--- G5. Créer une station et un vélo, puis les supprimer (aucun historique)'
+\echo 'ATTENDU : station et vélo créés ; vélo « supprimé » ; station supprimée (0 ligne ensuite)'
+BEGIN;
+SELECT ajouter_station('Station test', '1 rue du Test', 44.80, -0.60, 3, 'Talence') AS id_st \gset
+SELECT ajouter_velo('V9998', 1, :id_st, 90) AS reference;
+SELECT s.id_station, s.nom_station, s.nb_bornes, COUNT(v.reference) AS nb_velos
+FROM station s LEFT JOIN velo v ON v.id_station = s.id_station
+WHERE s.id_station = :id_st GROUP BY s.id_station;
+SELECT supprimer_velo('V9998') AS resultat;
+SELECT supprimer_station(:id_st);
+SELECT COUNT(*) AS station_restante FROM station WHERE id_station = :id_st;
+ROLLBACK;
+
+\echo
+\echo '--- G6. Ajouter un vélo dans la station 19 pleine'
+\echo 'ATTENDU : ERREUR « Station 19 pleine (4 bornes) »'
+BEGIN;
+SELECT ajouter_velo('V9998', 1, 19);
+ROLLBACK;
+
+\echo
+\echo '--- G7. Supprimer la station 19 (vélos présents)'
+\echo 'ATTENDU : ERREUR « La station 19 contient encore des vélos »'
+BEGIN;
+SELECT supprimer_station(19);
+ROLLBACK;
+
+\echo
+\echo '--- G8. Supprimer un vélo en cours d''utilisation (V0031) puis un vélo avec historique (V0014)'
+\echo 'ATTENDU : ERREUR « est en cours d''utilisation » ; puis « retiré » (hors_service, sans station)'
+BEGIN;
+SELECT supprimer_velo('V0031');
+ROLLBACK;
+BEGIN;
+SELECT supprimer_velo('V0014') AS resultat;
+SELECT reference, etat, id_station FROM velo WHERE reference = 'V0014';
+ROLLBACK;
+
+\echo
+\echo '--- G9. Mettre V0001 hors service puis le remettre en service dans sa station'
+\echo 'ATTENDU : hors_service sans station, puis disponible dans sa station d''origine'
+BEGIN;
+SELECT id_station AS st FROM velo WHERE reference = 'V0001' \gset
+SELECT mettre_hors_service('V0001');
+SELECT reference, etat, id_station FROM velo WHERE reference = 'V0001';
+SELECT remettre_en_service('V0001', :st);
+SELECT reference, etat, id_station FROM velo WHERE reference = 'V0001';
+ROLLBACK;
+
+\echo
+\echo '--- G10. Mettre hors service un vélo en cours d''utilisation, remettre en service un vélo qui ne l''est pas'
+\echo 'ATTENDU : ERREUR « est en cours d''utilisation » ; ERREUR « n''est pas hors service (état : disponible) »'
+BEGIN;
+SELECT mettre_hors_service('V0031');
+ROLLBACK;
+BEGIN;
+SELECT remettre_en_service('V0001', 1);
+ROLLBACK;
+
+\echo
+\echo '--- G11. Batterie : 95 % valide, 120 % refusé'
+\echo 'ATTENDU : 95 ; ERREUR « contrainte ck_velo_batterie »'
+BEGIN;
+SELECT modifier_batterie('V0003', 95) AS niveau;
+ROLLBACK;
+BEGIN;
+SELECT modifier_batterie('V0003', 120);
+ROLLBACK;
+
+\echo
+\echo '--- G12. Modifier le téléphone d''un adhérent (l''email est inchangé)'
+\echo 'ATTENDU : telephone = 0611223344, email identique à avant'
+BEGIN;
+SELECT email FROM adherent WHERE id_adherent = 1;
+SELECT modifier_adherent(1, p_telephone := '0611223344');
+SELECT email, telephone FROM adherent WHERE id_adherent = 1;
+ROLLBACK;
+
+\echo
+\echo '--- G13. Capacité d''une station : réduire la station 19 (4 vélos) à 3, agrandir la station 11 à 10'
+\echo 'ATTENDU : ERREUR « Station 19 : 3 bornes, mais plus de vélos présents » ; puis 10'
+BEGIN;
+SELECT modifier_capacite(19, 3);
+ROLLBACK;
+BEGIN;
+SELECT modifier_capacite(11, 10) AS nb_bornes;
+ROLLBACK;
+
+\echo
+\echo '=========================================================================='
+\echo ' H. FONCTIONS DE CONSULTATION ET DE STATISTIQUES (aperçu, 5 lignes max)'
+\echo '=========================================================================='
+
+\echo
+\echo '--- H1. stations_commune(''Talence'')'
+SELECT * FROM stations_commune('Talence');
+\echo '--- H2. velos_station : première station de la table'
+SELECT * FROM velos_station((SELECT MIN(nom_station) FROM station)) LIMIT 5;
+\echo '--- H3. stations_velos_charges() : au moins 2 vélos à plus de 50 %'
+SELECT * FROM stations_velos_charges() LIMIT 5;
+\echo '--- H4. velos_en_cours()'
+SELECT * FROM velos_en_cours() LIMIT 5;
+\echo '--- H5. adherents_multi_velos_jour()'
+SELECT * FROM adherents_multi_velos_jour() LIMIT 5;
+\echo '--- H6. velos_jamais_empruntes()'
+SELECT * FROM velos_jamais_empruntes() LIMIT 5;
+\echo '--- H7. velos_en_maintenance()'
+SELECT * FROM velos_en_maintenance() LIMIT 5;
+\echo '--- H8. velos_empruntables()'
+SELECT * FROM velos_empruntables() LIMIT 5;
+\echo '--- H9. durees_trajets()'
+SELECT * FROM durees_trajets() LIMIT 5;
+\echo '--- H10. nb_total_emprunts()'
+SELECT * FROM nb_total_emprunts() ORDER BY emprunts_total DESC LIMIT 5;
+\echo '--- H11. distances_semaine(aujourd''hui - 7 jours)'
+SELECT * FROM distances_semaine(CURRENT_DATE - 7) LIMIT 5;
+\echo '--- H12. utilisation_velos() : au moins 10 trajets sur 30 jours'
+SELECT reference, nb_trajets FROM utilisation_velos() LIMIT 5;
+\echo '--- H13. frequentation_stations(mois courant)'
+SELECT * FROM frequentation_stations(CAST(EXTRACT(MONTH FROM CURRENT_DATE) AS INTEGER)) LIMIT 5;
+\echo '--- H14. stats_maintenance()'
+SELECT * FROM stats_maintenance() LIMIT 5;
+\echo '--- H15. classement_stations()'
+SELECT * FROM classement_stations() LIMIT 9;
+
+\echo
 \echo 'Fin de la démonstration : la base n''a pas été modifiée.'
