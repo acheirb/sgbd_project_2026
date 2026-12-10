@@ -1,5 +1,5 @@
 <?php
-// pied.php : la fin de chaque page (ferme ce qu'entete.php a ouvert).
+// Pied commun : ferme les balises ouvertes par entete.php.
 ?>
 </main>
 

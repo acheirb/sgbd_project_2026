@@ -1,10 +1,9 @@
 <?php
 require 'connexion.php';
 
-// La station choisie pour "Mettre en maintenance" (maintenance.php?station=3), ou null
 $station_choisie = $_GET['station'] ?? null;
 
-// Les actions. Si une fonction ou un trigger refuse, on affiche son message.
+// Un refus (vélo en cours d'utilisation, station pleine) est affiché via erreur().
 try {
     if (isset($_POST['mettre'])) {
         $requete = $pdo->prepare("SELECT mettre_en_maintenance(?, ?, ?)");
@@ -21,12 +20,11 @@ try {
     $erreur = erreur($e);
 }
 
-// Les vélos en maintenance avec leur dernière intervention (fonction de consult.sql)
 $en_maintenance = $pdo->query("SELECT * FROM velos_en_maintenance()")->fetchAll();
 
 $stations = $pdo->query("SELECT id_station, nom_station FROM station ORDER BY nom_station")->fetchAll();
 
-// Les vélos garés dans la station choisie
+// Seuls les vélos disponibles sont rattachés à une station.
 $velos = [];
 if ($station_choisie !== null) {
     $requete = $pdo->prepare("SELECT reference, etat, niveau_batterie FROM velo
@@ -76,7 +74,7 @@ require 'entete.php';
 
 <h2>Mettre un vélo en maintenance</h2>
 
-<!-- 1) On choisit d'abord la station (GET : maintenance.php?station=3) -->
+<!-- Sélection en deux temps : la station (GET), puis le vélo (POST). -->
 <form method="get" action="maintenance.php">
     Station :
     <select name="station">
@@ -90,7 +88,6 @@ require 'entete.php';
     <button>Voir les vélos</button>
 </form>
 
-<!-- 2) Puis le vélo, parmi ceux de cette station -->
 <?php if ($station_choisie !== null) { ?>
     <?php if (count($velos) == 0) { ?>
         <p>Aucun vélo garé dans cette station.</p>
@@ -108,7 +105,6 @@ require 'entete.php';
                     <td><span class="badge <?php echo h($v['etat']); ?>"><?php echo h($v['etat']); ?></span></td>
                     <td><?php echo h($v['niveau_batterie']); ?> %</td>
                     <td>
-                        <!-- On reste sur la même station après l'envoi -->
                         <form method="post" action="maintenance.php?station=<?php echo h($station_choisie); ?>">
                             <input type="hidden" name="reference" value="<?php echo h($v['reference']); ?>">
                             <input type="text" name="nature" placeholder="Nature" required>

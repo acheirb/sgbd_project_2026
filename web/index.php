@@ -1,7 +1,6 @@
 <?php
 require 'connexion.php';
 
-// La liste des adhérents, pour le menu déroulant
 $adherents = $pdo->query("SELECT id_adherent, nom, prenom FROM adherent ORDER BY nom, prenom")->fetchAll();
 
 $titre  = 'Bienvenue';
@@ -12,7 +11,6 @@ require 'entete.php';
 <div class="cartes">
     <div class="carte">
         <h2>Je suis adhérent</h2>
-        <!-- Au clic, le navigateur ouvre adherent.php?id=... -->
         <form method="get" action="adherent.php">
             <select name="id">
                 <?php foreach ($adherents as $a) { ?>

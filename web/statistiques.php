@@ -1,13 +1,10 @@
 <?php
 require 'connexion.php';
 
-// Les deux paramètres du formulaire. Au premier affichage ils ne sont pas dans l'URL :
-// on prend alors la date du jour et le mois en cours.
-// ($a ?? $b  veut dire : $a s'il existe, sinon $b)
+// Paramètres du formulaire ; par défaut, la date du jour et le mois en cours.
 $date = $_GET['date'] ?? date('Y-m-d');
 $mois = $_GET['mois'] ?? date('n');
 
-// Les fonctions de sql/stats.sql
 $emprunts    = $pdo->query("SELECT * FROM nb_total_emprunts()")->fetchAll();
 $utilisation = $pdo->query("SELECT * FROM utilisation_velos()")->fetchAll();
 $maintenance = $pdo->query("SELECT * FROM stats_maintenance()")->fetchAll();
@@ -26,7 +23,6 @@ $espace = 'admin';
 require 'entete.php';
 ?>
 
-<!-- Sommaire : chaque lien "#s1" fait défiler jusqu'au titre qui a id="s1" -->
 <ul class="sommaire">
     <li><a href="#s1">Emprunts par vélo (au total, et sur les 30 derniers jours)</a></li>
     <li><a href="#s2">Distance totale et moyenne par vélo (semaine du <?php echo h($date); ?>, lundi au dimanche)</a></li>

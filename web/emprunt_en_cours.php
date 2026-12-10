@@ -1,12 +1,9 @@
 <?php
-// emprunt_en_cours.php : la petite fenêtre en bas à droite, incluse par entete.php sur
-// les pages de l'adhérent. Elle n'apparaît que s'il a un vélo en cours d'emprunt.
-// Rendre le vélo = terminer cet emprunt : le formulaire est traité par adherent.php.
-//
-// (Ce fichier est inclus dans d'autres pages : ses variables commencent par $panneau_
-//  pour ne pas écraser celles de la page.)
+// Panneau des emprunts en cours de l'adhérent, inclus par entete.php : durée écoulée,
+// choix de la station d'arrivée et restitution (traitée par adherent.php).
+// Variables préfixées par $panneau_ pour ne pas écraser celles de la page hôte.
 
-// "secondes" = temps écoulé depuis le départ, calculé par PostgreSQL
+// Durée calculée par PostgreSQL : indépendante de l'horloge et du fuseau du navigateur.
 $requete = $pdo->prepare("
     SELECT e.reference, s.nom_station,
            CAST(EXTRACT(EPOCH FROM LOCALTIMESTAMP - e.date_heure_depart) AS INTEGER) AS secondes
@@ -41,8 +38,7 @@ $panneau_stations = $pdo->query("SELECT id_station, nom_station FROM station ORD
 </div>
 
 <script>
-// Le chronomètre : on part du nombre de secondes donné par PostgreSQL
-// et on ajoute 1 chaque seconde.
+// Chronomètre : incrémente chaque seconde la durée initiale fournie par le serveur.
 document.querySelectorAll('.chrono').forEach(function (chrono) {
     let s = parseInt(chrono.dataset.secondes);
 
@@ -61,8 +57,8 @@ document.querySelectorAll('.chrono').forEach(function (chrono) {
         s++;
     }
 
-    afficher();                    // tout de suite...
-    setInterval(afficher, 1000);   // ...puis toutes les secondes
+    afficher();
+    setInterval(afficher, 1000);
 });
 </script>
 <?php } ?>

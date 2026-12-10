@@ -1,8 +1,7 @@
 <?php
 require 'connexion.php';
 
-// Quelques chiffres. Chaque requête renvoie une seule ligne, d'où fetch().
-// COUNT(*) FILTER (WHERE ...) : compte seulement les lignes qui vérifient la condition.
+// Indicateurs du tableau de bord (une ligne par requête).
 $velos = $pdo->query("
     SELECT COUNT(*) FILTER (WHERE etat = 'disponible')     AS disponibles,
            COUNT(*) FILTER (WHERE etat = 'en_utilisation') AS en_utilisation,

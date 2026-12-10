@@ -1,7 +1,7 @@
 <?php
 require 'connexion.php';
 
-// Déplacement. Si la station d'arrivée n'a pas assez de place, le trigger refuse.
+// Si la station d'arrivée manque de place, trg_velo_capacite annule tout le déplacement.
 try {
     if (isset($_POST['deplacer'])) {
         $requete = $pdo->prepare("SELECT deplacer_velos(?, ?, ?)");
@@ -12,8 +12,7 @@ try {
     $erreur = erreur($e);
 }
 
-// Le remplissage de chaque station, pour choisir d'où vers où déplacer.
-// COUNT(...) FILTER (WHERE ...) : compte seulement les lignes qui vérifient la condition.
+// Remplissage de chaque station.
 $remplissage = $pdo->query("
     SELECT s.nom_station AS station, s.nb_bornes AS bornes,
            COUNT(v.reference) AS velos,

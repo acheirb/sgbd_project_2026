@@ -1,20 +1,14 @@
 <?php
 require 'connexion.php';
 
-// 1) La liste des stations, pour remplir le menu déroulant du formulaire
 $stations = $pdo->query("SELECT nom_station FROM station ORDER BY nom_station")->fetchAll();
 
-// 2) Une station a-t-elle été choisie ?
-//    Au premier affichage de la page, l'URL est juste "velos_station.php" : $_GET est vide.
-//    Après un clic sur "Afficher", l'URL devient "velos_station.php?station=Campus".
 $station_choisie = null;
 $velos = [];
 
 if (isset($_GET['station'])) {
     $station_choisie = $_GET['station'];
 
-    // On appelle la fonction velos_station(...) de sql/consult.sql.
-    // Le ? sera remplacé par la valeur donnée à execute() : jamais de valeur collée dans la requête.
     $requete = $pdo->prepare("SELECT * FROM velos_station(?)");
     $requete->execute([$station_choisie]);
     $velos = $requete->fetchAll();
@@ -25,7 +19,6 @@ $espace = null;
 require 'entete.php';
 ?>
 
-<!-- Le formulaire : au clic, le navigateur ouvre velos_station.php?station=... -->
 <form method="get" action="velos_station.php">
     <select name="station">
         <?php foreach ($stations as $s) { ?>

@@ -1,8 +1,7 @@
 <?php
 require 'connexion.php';
 
-// Les fonctions de sql/consult.sql qui n'ont pas de paramètre :
-// pas de formulaire, donc un simple query() suffit.
+// Consultations sans paramètre (sql/consult.sql).
 $stations_chargees = $pdo->query("SELECT * FROM stations_velos_charges()")->fetchAll();
 $en_utilisation    = $pdo->query("SELECT * FROM velos_en_cours()")->fetchAll();
 $deux_velos        = $pdo->query("SELECT * FROM adherents_multi_velos_jour()")->fetchAll();
@@ -11,7 +10,7 @@ $maintenance       = $pdo->query("SELECT * FROM velos_en_maintenance()")->fetchA
 $empruntables      = $pdo->query("SELECT * FROM velos_empruntables()")->fetchAll();
 $durees            = $pdo->query("SELECT * FROM durees_trajets()")->fetchAll();
 
-// Distance entre deux stations (fonction distance_entre) : seule consultation à formulaire ici
+// Distance entre deux stations (distance_entre) : seule consultation paramétrée de la page.
 $stations = $pdo->query("SELECT id_station, nom_station FROM station ORDER BY nom_station")->fetchAll();
 $station_a = $_GET['a'] ?? null;
 $station_b = $_GET['b'] ?? null;
@@ -27,7 +26,6 @@ $espace = 'admin';
 require 'entete.php';
 ?>
 
-<!-- Sommaire : chaque lien "#s1" fait défiler jusqu'au titre qui a id="s1" -->
 <ul class="sommaire">
     <li><a href="#s1">Stations avec au moins 2 vélos disponibles chargés à plus de 50 %</a></li>
     <li><a href="#s2">Vélos en cours d'utilisation</a></li>

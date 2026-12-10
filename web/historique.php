@@ -6,7 +6,6 @@ if (!isset($_SESSION['id_adherent'])) {
     exit;
 }
 
-// Fonction historique_adherent de consult.sql, avec le nom et le prénom gardés en session
 $requete = $pdo->prepare("SELECT * FROM historique_adherent(?, ?)");
 $requete->execute([$_SESSION['nom'], $_SESSION['prenom']]);
 $historique = $requete->fetchAll();

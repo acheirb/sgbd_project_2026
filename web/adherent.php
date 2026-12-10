@@ -1,13 +1,13 @@
 <?php
 require 'connexion.php';
 
-// Arrivée depuis l'accueil (adherent.php?id=3) : on retient l'adhérent choisi dans la session.
-// Les autres pages de l'adhérent liront $_SESSION au lieu de recevoir l'id dans l'URL.
+// Sélection depuis l'accueil (adherent.php?id=N) : l'adhérent est mémorisé en session,
+// où le lisent les autres pages de l'espace adhérent.
 if (isset($_GET['id'])) {
     $requete = $pdo->prepare("SELECT id_adherent, nom, prenom FROM adherent WHERE id_adherent = ?");
     $requete->execute([$_GET['id']]);
     $a = $requete->fetch();
-    // Identifiant inconnu : on ne retient rien et on retourne à l'accueil
+    // Identifiant inconnu : retour à l'accueil.
     if ($a === false) {
         header('Location: index.php');
         exit;
@@ -17,17 +17,17 @@ if (isset($_GET['id'])) {
     $_SESSION['prenom']      = $a['prenom'];
 }
 
-// Aucun adhérent choisi : retour à l'accueil
+// Aucun adhérent sélectionné : retour à l'accueil.
 if (!isset($_SESSION['id_adherent'])) {
     header('Location: index.php');
     exit;
 }
 
-// Restitution, envoyée par la fenêtre "emprunt en cours" (emprunt_en_cours.php)
+// Restitution envoyée par le panneau d'emprunt (emprunt_en_cours.php).
 try {
     if (isset($_POST['restituer'])) {
-        // On ne peut rendre que son propre vélo : on vérifie que cet emprunt en cours
-        // appartient bien à l'adhérent connecté.
+        // restituer() ne contrôle que la référence du vélo : on vérifie ici que l'emprunt
+        // en cours appartient à l'adhérent sélectionné.
         $requete = $pdo->prepare("SELECT 1 FROM emprunt
                                   WHERE reference = ? AND id_adherent = ? AND date_heure_arrivee IS NULL");
         $requete->execute([$_POST['reference'], $_SESSION['id_adherent']]);
@@ -43,7 +43,6 @@ try {
     $erreur = erreur($e);
 }
 
-// Son adhésion (fonction adhesion de consult.sql) : une seule ligne
 $requete = $pdo->prepare("SELECT * FROM adhesion(?, ?)");
 $requete->execute([$_SESSION['nom'], $_SESSION['prenom']]);
 $adhesion = $requete->fetch();

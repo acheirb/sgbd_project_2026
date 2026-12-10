@@ -1,9 +1,8 @@
 <?php
 require 'connexion.php';
 
-// Appelle une fonction SQL de sql/update.sql avec les valeurs du formulaire
-// et renvoie ce qu'elle retourne (un id, 'supprimé', ...).
-// Une valeur vide devient NULL (utile pour "laisser inchangé").
+// Exécute une fonction de sql/update.sql et renvoie sa valeur de retour.
+// Les champs vides sont transmis comme NULL (valeur laissée inchangée).
 function appeler($pdo, $sql, $valeurs) {
     foreach ($valeurs as $i => $v) {
         if ($v === '') { $valeurs[$i] = null; }
@@ -13,8 +12,7 @@ function appeler($pdo, $sql, $valeurs) {
     return $requete->fetchColumn();
 }
 
-// Chaque formulaire a un bouton avec un nom différent : c'est ce qui permet de savoir
-// lequel a été envoyé. Si une fonction ou un trigger refuse, on affiche son message.
+// Le nom du bouton soumis identifie l'action ; un refus est affiché via erreur().
 try {
     // ---- Ajouts ----
     if (isset($_POST['ajouter_commune'])) {
@@ -79,7 +77,7 @@ try {
     $erreur = erreur($e);
 }
 
-// Les listes pour remplir les menus déroulants (lues APRÈS les actions)
+// Listes des menus déroulants, lues après les actions pour refléter l'état à jour.
 $communes  = $pdo->query("SELECT nom_commune FROM commune ORDER BY nom_commune")->fetchAll();
 $modeles   = $pdo->query("SELECT id_modele, marque, nom_modele FROM modele ORDER BY marque, nom_modele")->fetchAll();
 $stations  = $pdo->query("SELECT id_station, nom_station FROM station ORDER BY nom_station")->fetchAll();

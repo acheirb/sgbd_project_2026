@@ -1,12 +1,9 @@
 <?php
-// entete.php : le début de chaque page (head, CSS, barre de navigation, messages).
-// Avant de faire  require 'entete.php';  la page définit :
-//   $titre  : le titre de la page
-//   $espace : 'adherent', 'admin' ou null (pages communes) -> choisit les liens du menu
-//   et si besoin $message (succès, en vert) ou $erreur (refus, en rouge).
+// En-tête commun : <head>, navigation, panneau d'emprunt et messages.
+// Variables attendues : $titre ; $espace ('adherent', 'admin' ou null pour les pages communes).
+// Variables facultatives : $message (confirmation), $erreur (refus).
 
-// Écrit un lien du menu. Si c'est la page affichée, il reçoit la classe "actif"
-// (basename($_SERVER['PHP_SELF']) = le nom du fichier de la page, ex. "emprunter.php").
+// Lien de navigation ; la classe 'actif' signale la page courante.
 function lien($page, $texte) {
     $classe = '';
     if (basename($_SERVER['PHP_SELF']) == $page) {
@@ -15,7 +12,7 @@ function lien($page, $texte) {
     echo "<a class='$classe' href='$page'>$texte</a>";
 }
 
-// Message de succès laissé par retour() avant le rechargement de la page
+// Message de confirmation déposé par retour() avant la redirection.
 if (isset($_SESSION['flash'])) {
     $message = $_SESSION['flash'];
     unset($_SESSION['flash']);
@@ -63,7 +60,7 @@ if (isset($_SESSION['flash'])) {
 </nav>
 
 <?php
-// Sur les pages de l'adhérent : la fenêtre de l'emprunt en cours (s'il y en a un)
+// Panneau de l'emprunt en cours, sur les pages de l'espace adhérent.
 if ($espace == 'adherent') {
     require 'emprunt_en_cours.php';
 }

@@ -1,30 +1,37 @@
 <?php
 require 'connexion.php';
 
-// Même schéma que velos_station.php, mais avec un champ texte au lieu d'une liste.
-// URL après un clic sur "Rechercher" : stations_commune.php?commune=bor
 $commune = null;
 $stations = [];
 
 if (isset($_GET['commune'])) {
     $commune = $_GET['commune'];
 
-    // Fonction stations_commune(...) de sql/consult.sql.
-    // Elle cherche avec ILIKE '%...%' : "bor" trouve "Bordeaux", et un champ vide trouve tout.
+    // Recherche partielle insensible à la casse (ILIKE) ; une chaîne vide renvoie tout.
     $requete = $pdo->prepare("SELECT * FROM stations_commune(?)");
     $requete->execute([$commune]);
     $stations = $requete->fetchAll();
 }
+
+// Suggestions limitées aux communes possédant au moins une station.
+$communes = $pdo->query("SELECT DISTINCT c.nom_commune
+                         FROM commune c JOIN station s ON s.id_commune = c.id_commune
+                         ORDER BY c.nom_commune")->fetchAll();
 
 $titre  = 'Stations d\'une commune';
 $espace = null;
 require 'entete.php';
 ?>
 
-<!-- value="..." remet dans le champ le texte tapé, pour qu'il ne soit pas vidé après la recherche -->
 <form method="get" action="stations_commune.php">
-    Commune : <input type="text" name="commune" value="<?php echo h($commune); ?>">
+    Commune : <input type="text" name="commune" list="communes" value="<?php echo h($commune); ?>">
     <button>Rechercher</button>
+
+    <datalist id="communes">
+        <?php foreach ($communes as $c) { ?>
+            <option value="<?php echo h($c['nom_commune']); ?>">
+        <?php } ?>
+    </datalist>
 </form>
 
 <?php if ($commune !== null) { ?>

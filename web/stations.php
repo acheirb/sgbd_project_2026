@@ -1,8 +1,6 @@
 <?php
-// 1) On se connecte à la base (cela crée la variable $pdo)
 require 'connexion.php';
 
-// 2) On envoie une requête SQL et on récupère toutes les lignes du résultat
 $resultat = $pdo->query("SELECT id_station, nom_station, adresse_station, nb_bornes
                          FROM station
                          ORDER BY nom_station");

@@ -1,7 +1,6 @@
 <?php
 require 'connexion.php';
 
-// Renouvellement : chaque ligne du tableau a son bouton, avec l'id de l'adhérent
 try {
     if (isset($_POST['id_adherent'])) {
         $requete = $pdo->prepare("SELECT renouveler_adhesion(?)");
@@ -12,7 +11,7 @@ try {
     $erreur = erreur($e);
 }
 
-// Tous les adhérents, ceux dont l'adhésion a expiré en premier
+// Adhésions expirées en tête de liste.
 $adherents = $pdo->query("
     SELECT id_adherent, nom, prenom, date_adhesion,
            CAST(date_adhesion + INTERVAL '1 year' AS DATE) AS date_fin,
